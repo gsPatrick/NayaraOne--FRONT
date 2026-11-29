@@ -6,6 +6,7 @@ export const NAV_SECTIONS = [
       { label: "Centro de Comando", href: "/painel/centro-de-comando", icon: "chart", permission: "analytics:read" },
       { label: "Saúde Geral", href: "/painel/analytics/saude", icon: "shield", permission: "analytics:read" },
       { label: "Imóveis", href: "/painel/imoveis", icon: "building", permission: "properties:read" },
+      { label: "Condomínios", href: "/painel/condominios", icon: "building", permission: "condominium:read" },
       { label: "Contatos", href: "/painel/pessoas", icon: "users", permission: "people:read" },
       {
         label: "CRM",

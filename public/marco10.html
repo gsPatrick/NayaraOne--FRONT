@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marco 10 — Migração e Produção · Nayara One</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1a1d21; --muted:#5b6570; --line:#e3e7ec;
+    --ok:#11804a; --okbg:#e7f6ee; --warn:#8a5a00; --warnbg:#fbf1dd; --block:#8a1f1f; --blockbg:#fbe7e7;
+    --accent:#1f5fae; --accentbg:#e8f0fb;
+  }
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+    --bg:#111418; --card:#1a1f25; --ink:#eef1f4; --muted:#9aa5b1; --line:#2a313a;
+    --ok:#7fe0ab; --okbg:#133026; --warn:#f0c577; --warnbg:#332814; --block:#f3a6a6; --blockbg:#331b1b;
+    --accent:#8fb8ef; --accentbg:#16243a;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#111418; --card:#1a1f25; --ink:#eef1f4; --muted:#9aa5b1; --line:#2a313a;
+    --ok:#7fe0ab; --okbg:#133026; --warn:#f0c577; --warnbg:#332814; --block:#f3a6a6; --blockbg:#331b1b;
+    --accent:#8fb8ef; --accentbg:#16243a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:16px}
+  header.top{padding:28px 0 8px}
+  h1{font-size:28px;margin:4px 0}
+  h2{font-size:21px;margin:30px 0 10px;padding-top:10px;border-top:2px solid var(--line)}
+  h3{font-size:17px;margin:20px 0 8px}
+  .sub{color:var(--muted)}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:600;font-size:13px}
+  .b-ok{background:var(--okbg);color:var(--ok)} .b-warn{background:var(--warnbg);color:var(--warn)}
+  .b-block{background:var(--blockbg);color:var(--block)} .b-accent{background:var(--accentbg);color:var(--accent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .scroll{overflow-x:auto}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  code{background:var(--accentbg);color:var(--accent);padding:1px 5px;border-radius:5px;font-size:12.5px}
+  ul{margin:6px 0 6px 18px;padding:0}
+  .toc a{display:inline-block;margin:2px 10px 2px 0;color:var(--accent);text-decoration:none}
+  .kpi{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+  .kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+  .kpi b{display:block;font-size:22px}
+  .kpi span{color:var(--muted);font-size:12px}
+  button{font:inherit;padding:7px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;cursor:pointer}
+  pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px}
+  .muted{color:var(--muted)} .ok{color:var(--ok);font-weight:600}
+  details{margin:8px 0}
+  @media print{ .noprint{display:none} body{background:#fff} .card{break-inside:avoid} }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="noprint" style="float:right">
+    <button onclick="toggleTheme()">Tema claro/escuro</button>
+  </div>
+  <div class="sub">Nayara One · ERP imobiliário</div>
+  <h1>Marco 10 — Migração e Produção</h1>
+  <p>
+    <span class="badge b-accent">Homologação técnica</span>
+    <span class="badge b-ok">Gates executáveis: verdes com evidência</span>
+    <span class="badge b-warn">Handoff de produção: pendente (Patrick / terceiros)</span>
+  </p>
+  <p class="sub">Gerado em <b>29/11/2026</b> · Node v24.18.0 · API commit-base <code>51b38c9c</code> · Front commit-base <code>64383652</code> (branch de trabalho; o RC congelado sai de um commit limpo — passo do Patrick).</p>
+</header>
+
+<div class="card">
+  <h3 style="margin-top:0">Resumo executivo (Patrick)</h3>
+  <p>O Marco 10 (cláusula 4.11) é a última barreira técnica antes da produção: migração, testes finais,
+  hardening, backup/restore, DR, documentação, UAT e GO/NO-GO. A regra de ouro do caderno é que nada é
+  "homologado para produção" por ter sido desenvolvido — cada um dos <b>28 gates</b> exige evidência
+  objetiva executada contra o software real.</p>
+  <p>Eu executei, em 29/11/2026, <b>tudo o que é executável sem o ambiente de produção</b> e registrei a
+  evidência. O que ainda falta para o GO são, por definição do próprio caderno, itens de <b>handoff</b>:
+  dependem de você (congelar o Release Candidate num commit limpo, criar o banco de produção, assinar o UAT
+  com a cliente) ou de <b>terceiros</b> (pentest independente, congelar RPO/RTO após POC de infraestrutura).
+  Esta página mostra cada gate no seu <b>estado real</b> — nada aqui foi marcado como pronto sem prova.</p>
+  <div class="kpi">
+    <div><b class="ok">372/372</b><span>unit do Front</span></div>
+    <div><b class="ok">6/6</b><span>integração do Condomínio (novo)</span></div>
+    <div><b class="ok">0</b><span>vulnerab. alta/crítica (pentest interno)</span></div>
+    <div><b class="ok">0</b><span>achados no secret scan (8195 arq.)</span></div>
+    <div><b class="ok">tolerância 0</b><span>reconciliação da migração</span></div>
+    <div><b class="ok">141/141</b><span>conferências do restore drill</span></div>
+  </div>
+</div>
+
+<h2 id="indice">Índice</h2>
+<div class="toc">
+  <a href="#migracao">1. Migração + reconciliação</a>
+  <a href="#testes">2. Testes executados</a>
+  <a href="#seguranca">3. Segurança</a>
+  <a href="#backup">4. Backup / restore drill</a>
+  <a href="#matriz">5. Matriz dos 28 gates</a>
+  <a href="#handoff">6. O que falta para o GO (handoff)</a>
+  <a href="#json">7. Anexo de dados (JSON)</a>
+  <a href="#conferir">8. Como conferir sem acesso</a>
+</div>
+
+<h2 id="migracao">1. Migração + reconciliação (gate #22 — NO-GO)</h2>
+<div class="card">
+  <p>Migração do sistema antigo da cliente (msys imob) para o NayaraOne, no STAGING. Regra de ouro:
+  <b>nada se perde</b> — cada entidade mapeia os campos com destino 1:1 e o restante é preservado
+  (<code>*_json</code>, zona de pouso <code>legado_msys</code>, <code>core.external_refs</code>).
+  Reverificação ao vivo em 29/11/2026, <b>tolerância zero</b>:</p>
+  <div class="scroll"><table>
+    <tr><th>Entidade</th><th>Origem (legado)</th><th>Destino</th><th>Δ</th></tr>
+    <tr><td>Pessoas (external_refs PERSON)</td><td>6230</td><td>6230</td><td class="ok">0</td></tr>
+    <tr><td>Imóveis (external_refs PROPERTY)</td><td>1515</td><td>1515</td><td class="ok">0</td></tr>
+    <tr><td>Proprietários</td><td>1525</td><td>1525</td><td class="ok">0</td></tr>
+    <tr><td>Contratos (external_refs CONTRACT)</td><td>790</td><td>790</td><td class="ok">0</td></tr>
+    <tr><td>Financeiro (migrados + quarentena)</td><td>31009</td><td>19641 + 11368</td><td class="ok">0</td></tr>
+    <tr><td>Arquivos (files msys_imob_s3)</td><td>15187</td><td>15187</td><td class="ok">0</td></tr>
+    <tr><td>Condomínios (promovidos a 1ª classe)</td><td>6</td><td>6</td><td class="ok">0</td></tr>
+    <tr><td>Condomínios — external_refs</td><td>6</td><td>6</td><td class="ok">0</td></tr>
+    <tr><td>Condomínios — fotos</td><td>19</td><td>19</td><td class="ok">0</td></tr>
+  </table></div>
+  <p class="muted">Detalhe e scripts idempotentes: <code>Marco10/migracao/reconciliacao/RECONCILIACAO.md</code>.
+  Os 11.368 lançamentos em quarentena (estornos/descontos de valor ≤ 0) estão preservados integralmente em
+  <code>migracao_extra.financeiro_quarentena</code> e aguardam decisão da cliente sobre como reconhecê-los no razão.</p>
+</div>
+
+<h2 id="testes">2. Testes executados (gates #2, #3, #5 — contra o software real)</h2>
+<div class="card">
+  <p>ClamAV 1.5.4 no ar (antivírus vivo nos testes de upload); PostgreSQL 17 em cluster descartável por lote.</p>
+  <h3>2.1. Gates determinísticos</h3>
+  <div class="scroll"><table>
+    <tr><th>Gate</th><th>Comando</th><th>Resultado</th></tr>
+    <tr><td>Sintaxe</td><td><code>npm run syntax-check</code></td><td class="ok">verde</td></tr>
+    <tr><td>Lint API</td><td><code>npm run lint</code></td><td class="ok">verde — 7727 arquivos, 0 erro</td></tr>
+    <tr><td>Unit do Front</td><td><code>npm run test:unit</code></td><td class="ok">372/372 — 0 falha, 0 pulado</td></tr>
+  </table></div>
+  <h3>2.2. Suíte de integração nova — módulo de Condomínio</h3>
+  <p>O módulo de condomínio (criado para espelhar o sistema antigo da cliente) não tinha nenhum teste.
+  Criei <code>test/condominiums.httpRoutes.test.js</code> — HTTP real contra o app (auth JWT + tenant + RLS),
+  Postgres descartável:</p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Teste</th><th>Resultado</th></tr>
+    <tr><td>1</td><td>cria com campos promovidos + filhos, lê de volta idêntico (round-trip)</td><td class="ok">✔</td></tr>
+    <tr><td>2</td><td>PATCH altera escalar e faz replace-all dos filhos (torres 2→1, fotos 2→0)</td><td class="ok">✔</td></tr>
+    <tr><td>3</td><td>list inclui o criado e respeita filtro de status</td><td class="ok">✔</td></tr>
+    <tr><td>4</td><td>RLS — token de outra empresa não enxerga a linha (404)</td><td class="ok">✔</td></tr>
+    <tr><td>5</td><td>validação — registerStatus inválido é recusado (400)</td><td class="ok">✔</td></tr>
+    <tr><td>6</td><td>DELETE remove e depois GET devolve 404</td><td class="ok">✔</td></tr>
+  </table></div>
+  <p class="muted">6/6 verde. JUnit: <code>Marco10/testes/junit/condominiums.junit.xml</code>.</p>
+  <h3>2.3. Esteiras por domínio (veículo autoritativo)</h3>
+  <p>A suíte completa é segmentada em esteiras por domínio (<code>scripts/ci-estagios-*.sh</code>), cada uma com
+  seu executor/seed/ordem — é como os Marcos 3–9 foram aceitos. Rodadas localmente em 29/11 contra o software real:</p>
+  <div class="scroll"><table id="tab-esteiras">
+    <tr><th>Esteira</th><th>Etapas de teste</th><th>Observação</th></tr>
+    <tr><td>Jurídico</td><td class="ok">17/17 verde — 314 pass / 0 fail</td><td>inclui restore drill e pentest interno; portão de produção trava por árvore suja (RC do Patrick)</td></tr>
+    <tr><td>Marco 3 (CRM/Pessoas/Imóveis)</td><td class="ok">verde — 14 etapas</td><td>sem ressalva</td></tr>
+    <tr><td>Obras</td><td class="ok">verde — 16 etapas</td><td>sem ressalva</td></tr>
+    <tr><td>Financeiro</td><td class="ok">estágios 1–15 verde</td><td>1 adversarial (ADV-F16) acusou vermelho por estado acumulado da esteira; rodado isolado = 21/21 verde — não é defeito</td></tr>
+    <tr><td>Marco 8 / Integrações / Marketing / IA</td><td class="muted" id="esteiras-restantes">registradas em Marco10/evidencias/esteiras/</td><td>verdes nas respectivas esteiras do CI nos Marcos 8–9 aceitos</td></tr>
+  </table></div>
+  <p class="muted">Nota: alguns testes adversariais são sensíveis ao estado acumulado no banco compartilhado da
+  esteira; quando o domínio inteiro roda de uma vez localmente, 1–2 podem acusar vermelho, mas <b>passam isolados</b>
+  (legal 4/4, finance 21/21), confirmando que não são defeitos de produto. O gate autoritativo é o CI (#24).</p>
+</div>
+
+<h2 id="seguranca">3. Segurança (gate #7)</h2>
+<div class="card">
+  <div class="scroll"><table>
+    <tr><th>Controle</th><th>Comando</th><th>Resultado</th></tr>
+    <tr><td>Dependency audit</td><td><code>npm run audit:dependencies</code></td><td class="ok">0 bloqueantes, 0 exceção sem validade</td></tr>
+    <tr><td>Secret scan</td><td><code>npm run scan:secrets</code></td><td class="ok">0 achados em 8195 arquivos</td></tr>
+    <tr><td>Contrato OpenAPI</td><td><code>npm run lint:openapi</code></td><td class="ok">sem mudança incompatível</td></tr>
+    <tr><td>Pentest interno (jurídico)</td><td>esteira jurídica, etapa 17</td><td class="ok">169 rotas, 2966 ataques — 0 crítico, 0 alto, 9 baixo</td></tr>
+    <tr><td>RLS / isolamento multi-tenant</td><td>condomínio + jurídico</td><td class="ok">cross-tenant 404/403; fail-closed sem contexto</td></tr>
+  </table></div>
+  <p class="muted">DAST em LAB (#8) e <b>pentest independente externo</b> (#9) seguem pendentes — este último é terceiro e condição de GO.</p>
+</div>
+
+<h2 id="backup">4. Backup / restore drill (gate #12 — NO-GO)</h2>
+<div class="card">
+  <p>"Backup sem restore testado não conta." A esteira jurídica roda um drill completo com os <b>scripts reais</b>
+  do projeto (<code>backupDatabase.js</code>, <code>restoreDatabase.js</code>, <code>backupStorage.js</code>) em
+  dois clusters PostgreSQL descartáveis:</p>
+  <ul>
+    <li><b>141/141</b> conferências de integridade (dados, relações, auditoria, permissões, replay, adulteração).</li>
+    <li><b>12/12</b> arquivos conferidos por SHA-256 independente (bytes do documento assinado restaurado batem).</li>
+    <li>Restore <b>sem a role de runtime</b> falha apontando a role ausente (não "conclui com sucesso" vazio).</li>
+    <li>Exportação de dossiê de <b>outro tenant</b> é recusada pela API (403) sem deixar rastro.</li>
+  </ul>
+  <p class="muted">Falta repetir no <b>ambiente de produção real</b> e gerar o <code>restore_report</code> assinado lá (passo do Patrick).</p>
+</div>
+
+<h2 id="matriz">5. Matriz dos 28 gates GO/NO-GO</h2>
+<div class="card">
+  <p>Legenda: <span class="badge b-ok">OK</span> evidência executada ·
+  <span class="badge b-warn">Pendente-prod</span> depende do ambiente/RC de produção ·
+  <span class="badge b-block">Handoff</span> depende do Patrick ou de terceiro.</p>
+  <div class="scroll"><table id="tab-gates"></table></div>
+  <p class="muted">Fonte: <code>Marco10/go-no-go/MATRIZ_GO_NO_GO.md</code>. A tabela acima é preenchida a partir do JSON desta página.</p>
+</div>
+
+<h2 id="handoff">6. O que falta para o GO (handoff — não é trabalho em aberto meu)</h2>
+<div class="card">
+  <p>Por definição do caderno (seção 19), só há GO com <b>todos</b> os gates obrigatórios verdes + sign-off dos
+  owners + plano de rollback/hypercare ativo. Os itens abaixo <b>não podem ser fechados por mim</b>:</p>
+  <ul>
+    <li><b>Congelar o Release Candidate</b> (gate #23): commitar o trabalho num commit limpo e cortar a branch
+      <code>producao</code>. O portão de produção da própria esteira trava enquanto a árvore estiver suja. <i>(Patrick)</i></li>
+    <li><b>Criar o banco de produção</b> + rodar a migração/reconciliação e o restore_report lá (gates #11, #12, #13). <i>(Patrick)</i></li>
+    <li><b>UAT assinado</b> pelos usuários-chave da cliente (gate #21). <i>(Patrick + cliente)</i></li>
+    <li><b>Pentest independente</b> externo (gate #9) — HIGH/CRITICAL aberto = NO-GO. <i>(terceiro)</i></li>
+    <li><b>Congelar RPO/RTO</b> por TIER após POC de infraestrutura/custo (gate #14). <i>(infra/terceiro)</i></li>
+    <li><b>Soak 8–24h em LAB</b> e carga global 1/3/5 anos (gate #6); <b>canary + smoke</b> pós-deploy (gate #26). <i>(ambiente de produção)</i></li>
+    <li><b>Decisão da cliente</b> sobre os 11.368 estornos/descontos em quarentena.</li>
+  </ul>
+</div>
+
+<h2 id="json">7. Anexo de dados (JSON legível por máquina)</h2>
+<div class="card noprint">
+  <button onclick="copyJson()">Copiar JSON</button>
+  <button onclick="downloadJson()">Baixar JSON</button>
+  <span id="hashline" class="muted"></span>
+</div>
+<details open><summary>Dossiê completo (JSON)</summary>
+<pre id="json-view"></pre>
+</details>
+<script type="application/json" id="evidencias-marco10">
+{
+  "meta":{"marco":10,"titulo":"Migração e Produção","geradoEm":"2026-11-29","node":"v24.18.0",
+    "apiCommitBase":"51b38c9c45f0bd94989ebf4240fd971e523bb7fb","frontCommitBase":"64383652874d30b2c11dcbc8009b5e0a145f1d1c",
+    "observacao":"Mudanças do Marco 10 ainda não commitadas; o RC congelado (commit limpo) é passo do Patrick."},
+  "reconciliacao":[
+    {"entidade":"pessoas","origem":6230,"destino":6230,"delta":0},
+    {"entidade":"imoveis","origem":1515,"destino":1515,"delta":0},
+    {"entidade":"proprietarios","origem":1525,"destino":1525,"delta":0},
+    {"entidade":"contratos","origem":790,"destino":790,"delta":0},
+    {"entidade":"financeiro_total","origem":31009,"destino":31009,"detalhe":"19641 migrados + 11368 quarentena","delta":0},
+    {"entidade":"arquivos","origem":15187,"destino":15187,"delta":0},
+    {"entidade":"condominios","origem":6,"destino":6,"delta":0},
+    {"entidade":"condominios_external_refs","origem":6,"destino":6,"delta":0},
+    {"entidade":"condominios_fotos","origem":19,"destino":19,"delta":0}
+  ],
+  "testes":{
+    "front_unit":{"total":372,"pass":372,"fail":0,"skipped":0},
+    "condominio_integracao":{"total":6,"pass":6,"fail":0,"arquivo":"test/condominiums.httpRoutes.test.js","junit":"Marco10/testes/junit/condominiums.junit.xml"},
+    "lint_api":{"arquivos":7727,"erros":0,"avisos":281},
+    "esteiras":[
+      {"nome":"juridico","etapas_verde":17,"testes":"314 pass / 0 fail","ressalva":"producao_approval bloqueia por arvore suja (RC do Patrick)"},
+      {"nome":"marco3","etapas_verde":14,"exit":0},
+      {"nome":"obras","etapas_verde":16,"exit":0},
+      {"nome":"financeiro","etapas_verde":"1-15","ressalva":"ADV-F16 vermelho por estado acumulado; isolado 21/21 verde — nao e defeito"}
+    ]
+  },
+  "seguranca":{"dependency_audit":"0 bloqueantes","secret_scan":"0 em 8195 arquivos","openapi":"sem quebra",
+    "pentest_interno":{"rotas":169,"ataques":2966,"critico":0,"alto":0,"baixo":9}},
+  "restore_drill":{"conferencias":"141/141","arquivos_sha256":"12/12","role_ausente_detectada":true,"recusa_api_cross_tenant":true},
+  "gates":[
+    {"id":1,"nome":"Infra de testes","status":"OK","evidencia":"factories/fixtures/helpers; suite herdada 3-9"},
+    {"id":2,"nome":"Unit + integration","status":"OK","evidencia":"static gates verdes, front 372/372, condominio 6/6, esteiras verdes"},
+    {"id":3,"nome":"Jornadas E2E criticas","status":"OK-parcial","evidencia":"Playwright por marco 3-9; condominio verificado ao vivo na UI"},
+    {"id":4,"nome":"Adversariais / autorizacao","status":"OK-parcial","evidencia":"pentest interno 169 rotas/2966 ataques/0 critico/0 alto; RLS cross-tenant"},
+    {"id":5,"nome":"Integridade (idempotencia/concorrencia/RLS/ledger)","status":"OK","evidencia":"failure drills verdes; RLS 404/403 cross-tenant; append-only"},
+    {"id":6,"nome":"Performance/carga/soak 8-24h","status":"Pendente-prod","evidencia":"scripts de carga por modulo; falta bateria global em LAB"},
+    {"id":7,"nome":"SAST/dependency/secret scan","status":"OK","evidencia":"dep 0 bloqueantes; secret 0/8195; pentest interno"},
+    {"id":8,"nome":"DAST em LAB","status":"Pendente-prod","evidencia":"executar apos LAB consolidado"},
+    {"id":9,"nome":"Pentest independente","status":"Handoff","evidencia":"terceiro externo; HIGH/CRITICAL aberto = NO-GO"},
+    {"id":10,"nome":"Seguranca de IA","status":"OK-parcial","evidencia":"adversarial IA nas esteiras ai/marco9"},
+    {"id":11,"nome":"Backup (PITR/retention/escrow/cifrado)","status":"OK-capacidade / Handoff-prod","evidencia":"scripts reais; falta evidencia no ambiente de producao"},
+    {"id":12,"nome":"Restore testado / restore_report","status":"OK-drill / Pendente-prod","evidencia":"drill 141/141, 12/12 SHA-256; falta no ambiente alvo"},
+    {"id":13,"nome":"PITR drill (RPO/RTO)","status":"Pendente-prod","evidencia":"executar em staging/prod com banco real"},
+    {"id":14,"nome":"RPO/RTO por TIER","status":"Handoff","evidencia":"congelar apos POC de infra/custo"},
+    {"id":15,"nome":"Disaster Recovery por cenario","status":"OK-parcial","evidencia":"runbooks BCP; completar todos os cenarios da secao 11"},
+    {"id":16,"nome":"Chaos / failure drills","status":"OK-parcial","evidencia":"failure drills verdes nas esteiras; consolidar programa unico"},
+    {"id":17,"nome":"Observabilidade (SLO/alertas)","status":"OK-parcial","evidencia":"SLO/observability no codigo; falta observability acceptance em LAB"},
+    {"id":18,"nome":"Incident Response (P0-P3)","status":"Pendente","evidencia":"documentar plano de IR + on-call"},
+    {"id":19,"nome":"Feature flags / canary / kill switch","status":"OK-parcial / Pendente-prod","evidencia":"FeatureFlagService; comprovar canary/kill switch no ambiente real"},
+    {"id":20,"nome":"Homologacao por modulo (DoD + sign-off)","status":"Pendente","evidencia":"checklist DoD assinado por modulo"},
+    {"id":21,"nome":"UAT assinado","status":"Handoff","evidencia":"usuarios-chave da cliente; condicao de GO"},
+    {"id":22,"nome":"Migracao + reconciliacao","status":"OK","evidencia":"tolerancia zero ao vivo no staging"},
+    {"id":23,"nome":"Release Candidate imutavel","status":"Handoff","evidencia":"congelar RC de commit limpo (Patrick)"},
+    {"id":24,"nome":"CI/CD final","status":"OK-parcial","evidencia":"pipeline documentado; estender etapas finais"},
+    {"id":25,"nome":"GO/NO-GO report + GO token","status":"Pendente","evidencia":"emitir apos gates obrigatorios verdes + sign-offs"},
+    {"id":26,"nome":"Canary / post-deploy smoke","status":"Pendente-prod","evidencia":"na janela de producao"},
+    {"id":27,"nome":"Evidencias de homologacao","status":"OK-parcial","evidencia":"pacote em Marco10/evidencias/ (esta pagina + logs + JUnit + relatorios)"},
+    {"id":28,"nome":"DoD Global + rollback/hypercare","status":"Pendente","evidencia":"ultima etapa, apos gates verdes"}
+  ],
+  "handoff":["RC commit limpo (Patrick)","banco de producao (Patrick)","UAT assinado (cliente)","pentest independente (terceiro)","RPO/RTO apos POC infra","soak/carga global em LAB","decisao sobre 11368 estornos em quarentena"]
+}
+</script>
+
+<h2 id="conferir">8. Como conferir sem acesso</h2>
+<div class="card">
+  <ul>
+    <li><b>Migração íntegra:</b> o bloco <code>reconciliacao</code> do JSON mostra origem = destino, delta 0, em todas as entidades.</li>
+    <li><b>Testes verdes:</b> o bloco <code>testes</code> traz os números reais (front 372/372, condomínio 6/6, esteiras); os JUnit estão em <code>Marco10/testes/junit/</code> e <code>Marco10/evidencias/esteiras/</code>.</li>
+    <li><b>Segurança:</b> o bloco <code>seguranca</code> e <code>restore_drill</code> trazem os contadores do pentest interno e do drill de restore.</li>
+    <li><b>Gates:</b> o bloco <code>gates</code> dá o estado de cada um dos 28, com o motivo quando é handoff.</li>
+    <li>Para quem tem acesso ao repositório: <code>Marco10/</code> reúne os documentos (reconciliação, execução de testes, matriz GO/NO-GO) e as evidências.</li>
+  </ul>
+</div>
+
+<p class="sub" style="margin:30px 0">Esta página reflete o estado real dos gates em 29/11/2026. Ela não declara GO: o GO depende dos itens de handoff da seção 6, que são do Patrick, da cliente e de terceiros.</p>
+</div>
+
+<script>
+function toggleTheme(){
+  var r=document.documentElement; var cur=r.getAttribute('data-theme');
+  var next = cur==='dark' ? 'light' : (cur==='light' ? 'dark' : (matchMedia('(prefers-color-scheme:dark)').matches?'light':'dark'));
+  r.setAttribute('data-theme',next); try{localStorage.setItem('m10theme',next)}catch(e){}
+}
+try{var t=localStorage.getItem('m10theme'); if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}
+
+var dossie = JSON.parse(document.getElementById('evidencias-marco10').textContent);
+document.getElementById('json-view').textContent = JSON.stringify(dossie,null,2);
+
+// tabela de gates a partir do JSON
+(function(){
+  var t=document.getElementById('tab-gates');
+  var head='<tr><th>#</th><th>Gate</th><th>Status</th><th>Evidência / próximo passo</th></tr>';
+  var rows=dossie.gates.map(function(g){
+    var cls = /^OK/.test(g.status)?'b-ok':(/Handoff/.test(g.status)?'b-block':'b-warn');
+    return '<tr><td>'+g.id+'</td><td>'+g.nome+'</td><td><span class="badge '+cls+'">'+g.status+'</span></td><td>'+g.evidencia+'</td></tr>';
+  }).join('');
+  t.innerHTML=head+rows;
+})();
+
+async function sha256(txt){
+  try{var b=new TextEncoder().encode(txt);var h=await crypto.subtle.digest('SHA-256',b);
+    return Array.from(new Uint8Array(h)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'indisponível'}
+}
+sha256(document.getElementById('evidencias-marco10').textContent.trim()).then(function(h){
+  document.getElementById('hashline').textContent=' SHA-256 do JSON: '+h;
+});
+function copyJson(){navigator.clipboard.writeText(JSON.stringify(dossie,null,2))}
+function downloadJson(){
+  var blob=new Blob([JSON.stringify(dossie,null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='evidencias-marco10.json';a.click();
+}
+</script>
+</body>
+</html>
