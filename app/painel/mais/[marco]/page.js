@@ -8,6 +8,7 @@ import styles from "./page.module.css";
 
 const ACCENT_BY_STATUS = {
   [ROADMAP_STATUS.CONCLUIDO]: { accent: "var(--color-success)", soft: "var(--color-success-soft)" },
+  [ROADMAP_STATUS.EM_ANDAMENTO]: { accent: "var(--color-warning)", soft: "var(--color-warning-soft)" },
   [ROADMAP_STATUS.HOMOLOGACAO]: { accent: "var(--color-warning)", soft: "var(--color-warning-soft)" },
   [ROADMAP_STATUS.PLANEJADO]: { accent: "var(--color-ink-muted)", soft: "var(--color-canvas-sunken)" },
 };
@@ -20,7 +21,7 @@ export default function MarcoDetalhePage({ params }) {
   const marco = getMarcoBySlug(params.marco);
   if (!marco) notFound();
 
-  const accent = ACCENT_BY_STATUS[marco.status];
+  const accent = ACCENT_BY_STATUS[marco.status] || ACCENT_BY_STATUS[ROADMAP_STATUS.PLANEJADO];
   const accentStyle = { "--marco-accent": accent.accent, "--marco-accent-soft": accent.soft };
 
   return (
