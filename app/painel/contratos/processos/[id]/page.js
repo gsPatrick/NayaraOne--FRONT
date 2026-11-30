@@ -17,7 +17,6 @@ import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { nullOn404 } from "@/lib/asyncState/notFound";
 import { lookupFallback } from "@/lib/asyncState/lookup";
 import { getProperty } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
 import { apiFetch } from "@/lib/api/client";
 import { getLegalCase, getContract, updateLegalCase } from "@/lib/api/legal";
 import { legalErrorMessage } from "@/lib/legal/legalErrors";
@@ -40,7 +39,6 @@ export default function ProcessoDetailPage({ params }) {
   const [contract, setContract] = useState(null);
   const [property, setProperty] = useState(null);
   const [users, setUsers] = useState([]);
-  const [people, setPeople] = useState([]);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +50,6 @@ export default function ProcessoDetailPage({ params }) {
     return Promise.all([
       getLegalCase(params.id),
       apiFetch("/users?status=ACTIVE").catch(lookupFallback("os usuários")),
-      listPeople().catch(lookupFallback("as pessoas")),
     ])
       .catch(nullOn404) // 404 da API: o registro não existe, a tela chama notFound()
       .then(async (loaded) => {
@@ -60,10 +57,9 @@ export default function ProcessoDetailPage({ params }) {
           setLegalCase(null);
           return;
         }
-        const [caseRes, usersRes, peopleRes] = loaded;
+        const [caseRes, usersRes] = loaded;
         setLegalCase(caseRes);
         setUsers(withCurrentUser(usersRes));
-        setPeople(Array.isArray(peopleRes) ? peopleRes : []);
         if (caseRes?.contractId) {
           try {
             setContract(await getContract(caseRes.contractId));
@@ -158,7 +154,7 @@ export default function ProcessoDetailPage({ params }) {
             </Card>
 
             <DeadlinesCard legalCase={legalCase} users={users} onChanged={refreshTimeline} />
-            <CasePartiesCard legalCase={legalCase} people={people} onChanged={refreshTimeline} />
+            <CasePartiesCard legalCase={legalCase} onChanged={refreshTimeline} />
             <CaseDocumentsCard legalCase={legalCase} onChanged={refreshTimeline} />
             <CaseTimelineCard legalCase={legalCase} users={users} refreshKey={timelineKey} />
           </div>

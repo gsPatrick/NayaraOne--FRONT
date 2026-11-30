@@ -22,7 +22,7 @@ import {
   STATUS_TONE,
   CONTACT_TYPE_ICON,
 } from "@/lib/mock/people";
-import { listPeople, listDuplicatePairs, deletePerson, mergePeople } from "@/lib/api/people";
+import { listPeoplePage, getPeopleSummary, getPerson, listDuplicatePairs, deletePerson, mergePeople } from "@/lib/api/people";
 import { formatDate } from "@/lib/format";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
@@ -53,34 +53,51 @@ export default function PessoasPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
-  useEffect(() => {
-    setPage(1);
-  }, [pageSize]);
-  const [people, setPeople] = useState([]);
   const [duplicatePairs, setDuplicatePairs] = useState([]);
   const [actionError, setActionError] = useState("");
   const [reviewPair, setReviewPair] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // M9-D850: contatos e pares duplicados carregam pelo padrão de estados (carregando, 403, sem conexão, tentar de novo); falha nunca vira "nenhum contato".
+  // PERF: busca e filtros no servidor (paginação real) — antes a tela baixava a base inteira (~30s).
+  // O termo de busca (nome ou documento) é "debounced".
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const term = (nameQuery.trim() || docQuery.replace(/\D/g, "")).trim();
+    const t = setTimeout(() => { setDebouncedSearch(term); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [nameQuery, docQuery]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [pageSize, kindFilter, roleFilter]);
+
+  // M9-D850: contatos carregam pelo padrão de estados (carregando, 403, sem conexão, tentar de novo); falha nunca vira "nenhum contato".
   const peopleQuery = useAsyncState(
-    async () => {
-      const [apiPeople, pairs] = await Promise.all([listPeople(), listDuplicatePairs()]);
-      setPeople(apiPeople);
-      setDuplicatePairs(pairs);
-      return { people: apiPeople };
-    },
-    { isEmpty: () => false }
+    () => listPeoplePage({ page, pageSize, search: debouncedSearch, personType: kindFilter, role: roleFilter }),
+    { key: "pessoas", deps: [page, pageSize, debouncedSearch, kindFilter, roleFilter], isEmpty: () => false }
   );
+  const pageItems = useMemo(() => peopleQuery.data?.items || [], [peopleQuery.data]);
+  const total = peopleQuery.data?.total || 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  // Contagens das abas (por papel) vêm do resumo do servidor, sem baixar a base inteira.
+  const summaryQuery = useAsyncState(() => getPeopleSummary(), { key: "pessoas-summary" });
+  const summary = summaryQuery.data;
+
+  useEffect(() => {
+    let cancelled = false;
+    listDuplicatePairs().then((pairs) => { if (!cancelled) setDuplicatePairs(pairs || []); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   async function handleDelete() {
     setDeleting(true);
     setActionError("");
     try {
       await deletePerson(deleteTarget.id);
-      setPeople((prev) => prev.filter((p) => p.id !== deleteTarget.id));
       setDeleteTarget(null);
+      peopleQuery.reload();
     } catch (err) {
       setActionError(err?.message || "Não foi possível excluir o contato.");
     } finally {
@@ -93,37 +110,21 @@ export default function PessoasPage() {
   const roleCounts = useMemo(() => {
     const counts = {};
     ROLE_TABS.forEach((tab) => {
-      counts[tab.key] = tab.key === "todos" ? people.length : people.filter((p) => p.roles.includes(tab.key)).length;
+      counts[tab.key] = tab.key === "todos" ? (summary?.total || 0) : (summary?.byRole?.[tab.key] || 0);
     });
     return counts;
-  }, [people]);
+  }, [summary]);
 
-  function findDuplicatePartner(personId) {
-    const pair = duplicatePairs.find((p) => p.includes(personId));
-    if (!pair) return null;
-    const partnerId = pair.find((id) => id !== personId);
-    return people.find((p) => p.id === partnerId) || null;
+  // A outra pessoa do par pode não estar na página atual: busca pelo id sob demanda.
+  async function openDuplicateReview(person) {
+    const pair = duplicatePairs.find((p) => p.includes(person.id));
+    const partnerId = pair ? pair.find((id) => id !== person.id) : null;
+    let partner = pageItems.find((p) => p.id === partnerId) || null;
+    if (partnerId && !partner) {
+      try { partner = await getPerson(partnerId); } catch { partner = null; }
+    }
+    setReviewPair({ person, partner });
   }
-
-  const filtered = useMemo(() => {
-    const name = nameQuery.trim().toLowerCase();
-    // Busca por documento aceita com ou sem pontuação (a pessoa digita "143.108.363-20"
-    // ou só "14310836320") — compara sempre pelos dígitos crus dos dois lados.
-    const docDigits = docQuery.replace(/\D/g, "");
-    return people.filter((p) => {
-      const matchesName =
-        name.length === 0 ||
-        p.legalName.toLowerCase().includes(name) ||
-        (p.preferredName || "").toLowerCase().includes(name);
-      const matchesDoc = docDigits.length === 0 || (p.taxIdRaw || "").includes(docDigits);
-      const matchesKind = kindFilter === "todos" || p.personType === kindFilter;
-      const matchesRole = roleFilter === "todos" || p.roles.includes(roleFilter);
-      return matchesName && matchesDoc && matchesKind && matchesRole;
-    });
-  }, [people, nameQuery, docQuery, kindFilter, roleFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   async function handleMerge(canonicalId, absorbedId) {
     setActionError("");
@@ -132,9 +133,9 @@ export default function PessoasPage() {
       // (papéis, contatos, documentos, oportunidades, visitas, contratos...) e o marca como
       // MERGED; o par deixa de aparecer em /people/duplicates depois disso.
       await mergePeople(canonicalId, absorbedId);
-      setPeople((prev) => prev.map((p) => (p.id === absorbedId ? { ...p, status: "MERGED", mergedInto: canonicalId } : p)));
       setDuplicatePairs((prev) => prev.filter((pair) => !pair.includes(absorbedId)));
       setReviewPair(null);
+      peopleQuery.reload();
       router.push(`/painel/pessoas/${canonicalId}`);
     } catch (err) {
       setActionError(err?.message || "Não foi possível mesclar os cadastros.");
@@ -188,7 +189,7 @@ export default function PessoasPage() {
                 className={styles.reviewBtn}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setReviewPair({ person: row, partner: findDuplicatePartner(row.id) });
+                  openDuplicateReview(row);
                 }}
               >
                 Revisar
@@ -304,7 +305,7 @@ export default function PessoasPage() {
         <Alert tone="danger" title="Ação não concluída">{actionError}</Alert>
       ) : null}
 
-      <AsyncState result={peopleQuery} loadingLabel="Carregando contatos…" contentAnnouncement={countAnnouncement(filtered.length, "contato", "contatos")}>
+      <AsyncState result={peopleQuery} loadingLabel="Carregando contatos…" contentAnnouncement={countAnnouncement(total, "contato", "contatos")}>
         {() => <Table columns={columns} rows={pageItems} emptyMessage="Nenhum contato encontrado." />}
       </AsyncState>
 

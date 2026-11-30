@@ -30,9 +30,9 @@ import {
   DOCUMENT_TYPE_LABELS,
 } from "@/lib/mock/people";
 import { OWNER_ROLE_LABELS } from "@/lib/mock/properties";
-import { listPeople, createPerson, checkPersonDuplicates } from "@/lib/api/people";
+import { createPerson, checkPersonDuplicates } from "@/lib/api/people";
 import { uploadFile } from "@/lib/api/legal";
-import { listProperties, addPropertyOwner } from "@/lib/api/properties";
+import { listPropertiesLean, addPropertyOwner } from "@/lib/api/properties";
 import { fetchAddressByCep } from "@/lib/cep";
 import { formatTaxId, isDateInputInvalid, DATE_INPUT_ERROR_MESSAGE } from "@/lib/format";
 import { buildGoogleMapsUrl } from "@/lib/maps";
@@ -85,7 +85,6 @@ export default function NovaPessoaPage() {
   useEffect(() => { if (attempt > 0 && summaryRef.current) summaryRef.current.focus(); }, [attempt]);
   function showErrors(errors) { setFieldErrors(errors); setAttempt((n) => n + 1); }
   function clearError(id) { setFieldErrors((prev) => { if (!prev[id]) return prev; const next = { ...prev }; delete next[id]; return next; }); }
-  const [existingPeople, setExistingPeople] = useState([]);
   const [availableProperties, setAvailableProperties] = useState([]);
 
   const [basic, setBasic] = useState({
@@ -111,16 +110,15 @@ export default function NovaPessoaPage() {
   const cepDebounceRef = useRef(null);
   const mountedRef = useRef(true);
 
-  // Pessoas já cadastradas (para a checagem de documento duplicado no passo 1) e imóveis
-  // disponíveis (para o vínculo de proprietário). Falha aqui não bloqueia o formulário: a
-  // API ainda valida a duplicidade no POST /people e devolve 409.
-  // M9-D850: se a lista de apoio falhar (403, sem conexão, erro), a tela diz o que houve e oferece "tentar de novo" — nunca finge que não há pessoas/imóveis.
+  // Imóveis disponíveis (para o vínculo de proprietário). A duplicidade de documento NÃO é mais
+  // conferida baixando a base inteira de pessoas (~6 mil, 10–31s): o dedup autoritativo roda no
+  // envio (checkPersonDuplicates + revisarAntesDeCriar) e a API ainda devolve 409 no POST /people.
+  // M9-D850: se a lista de apoio falhar (403, sem conexão, erro), a tela diz o que houve e oferece "tentar de novo".
   const lookupQuery = useAsyncState(
     async () => {
-      const [apiPeople, apiProperties] = await Promise.all([listPeople(), listProperties()]);
-      setExistingPeople(apiPeople);
+      const apiProperties = await listPropertiesLean();
       setAvailableProperties(apiProperties);
-      return { people: apiPeople };
+      return { properties: apiProperties };
     },
     { isEmpty: () => false }
   );
@@ -264,17 +262,9 @@ export default function NovaPessoaPage() {
       }
     }
     setFieldErrors({});
-    if (step.id === "basico") {
-      const digits = basic.taxIdNormalized.replace(/\D/g, "");
-      const conflict = existingPeople.find((p) => (p.taxIdRaw || "").replace(/\D/g, "") === digits && digits.length > 0);
-      if (conflict) {
-        setDuplicateError(
-          `Já existe um cadastro com este documento (${conflict.legalName}). Corrija o CPF/CNPJ informado ou revise o cadastro existente.`
-        );
-        return;
-      }
-      setDuplicateError("");
-    }
+    // A conferência de documento duplicado acontece no envio (revisarAntesDeCriar → checkPersonDuplicates,
+    // no servidor) e no POST /people (409). Não varremos mais a base inteira de pessoas aqui.
+    if (step.id === "basico") setDuplicateError("");
 
     if (isLast) {
       setSubmitting(true);

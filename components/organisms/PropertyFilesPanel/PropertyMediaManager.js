@@ -17,7 +17,7 @@ const ACCEPT = { IMAGE: "image/*", VIDEO: "video/*", FLOORPLAN: "image/*,applica
 // Mídia do imóvel com o ARQUIVO (Marco 3 §6/§7, verificação de 11/11/2026): envia foto, vídeo, planta ou tour (o arquivo passa
 // pelo antivírus), mostra a qualidade (toda mídia nasce PENDENTE — só a revisão aprova) e remove. Remover o vídeo ou fotos de um
 // imóvel publicado que deixa de cumprir o gate tira o imóvel do ar: a tela avisa.
-export default function PropertyMediaManager({ propertyId, media = [], onAdded, onRemoved }) {
+export default function PropertyMediaManager({ propertyId, media = [], selected, onAdded, onRemoved }) {
   const [mediaType, setMediaType] = useState("IMAGE");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,24 +58,12 @@ export default function PropertyMediaManager({ propertyId, media = [], onAdded, 
     <div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {notice ? <Alert tone="warning">{notice}</Alert> : null}
-      {media.length > 0 ? (
-        <ul className={styles.list}>
-          {media.map((m) => (
-            <li className={styles.item} key={m.id}>
-              <div className={styles.info}>
-                <span className={styles.name}>{m.label || "Mídia sem nome"}</span>
-                <span className={styles.meta}>
-                  {MEDIA_TYPE_OPTIONS[m.mediaType] || m.mediaType || "Foto"} ·{" "}
-                  <Badge tone={MEDIA_QUALITY_TONE[m.qualityStatus] || "neutral"}>{MEDIA_QUALITY_LABELS[m.qualityStatus] || m.qualityStatus}</Badge>
-                  {m.fileId ? null : <> · <Badge tone="warning">Sem arquivo (não conta para publicar)</Badge></>}
-                </span>
-              </div>
-              <div className={styles.actions}>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => handleRemove(m)}>Remover</Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {selected && selected.id ? (
+        <div className={styles.selectedBar}>
+          <Badge tone={MEDIA_QUALITY_TONE[selected.qualityStatus] || "neutral"}>{MEDIA_QUALITY_LABELS[selected.qualityStatus] || selected.qualityStatus}</Badge>
+          {selected.fileId ? null : <Badge tone="warning">Sem arquivo</Badge>}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => handleRemove(selected)}>Remover</Button>
+        </div>
       ) : null}
       <div className={styles.form}>
         <FormField label="Tipo da mídia" htmlFor="media-new-type">

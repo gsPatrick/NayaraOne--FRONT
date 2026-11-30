@@ -18,7 +18,7 @@ import { useLocalCopy } from "@/lib/asyncState/localCopy";
 import { reportLookupProblem } from "@/lib/asyncState/lookup";
 import ProtectedValue from "@/components/molecules/ProtectedValue/ProtectedValue";
 import { listRadars, deleteRadar, getRadarMatches } from "@/lib/api/radar";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleCards } from "@/lib/api/people";
 import { matchRadarToProperties, PROPERTY_TYPE_LABELS, OFFER_TYPE_LABELS } from "@/lib/radarMatching";
 import { formatBRL } from "@/lib/format";
 import styles from "./page.module.css";
@@ -38,7 +38,10 @@ export default function RadarPage() {
   // M9-D940: carregando, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   // A lista é editada no lugar (excluir), então o vazio fica na tabela e a leitura só alimenta `radars`.
   const listQuery = useAsyncState(async () => {
-    const [apiRadars, apiPeople] = await Promise.all([listRadars(), listPeople()]);
+    // PERF: não baixa a base de contatos inteira (10–31s) — resolve só os cartões (nome + documento)
+    // das pessoas citadas nos radares carregados.
+    const apiRadars = await listRadars();
+    const peopleCards = await getPeopleCards((apiRadars || []).map((r) => r.personId)).catch(() => ({}));
     const counts = {};
     await Promise.all(
       apiRadars.map((r) =>
@@ -53,22 +56,22 @@ export default function RadarPage() {
           })
       )
     );
-    return { radars: apiRadars, people: apiPeople, counts };
+    return { radars: apiRadars, peopleCards, counts };
   }, { key: "radar", isEmpty: () => false });
   const loaded = listQuery.data;
   // Derivados do dado lido: sem flash de lista vazia no 1º render em CONTENT.
   const [radars, setRadars] = useLocalCopy(loaded?.radars, []);
-  const [people] = useLocalCopy(loaded?.people, []);
+  const [peopleCards] = useLocalCopy(loaded?.peopleCards, {});
   const [matchCounts] = useLocalCopy(loaded?.counts, {});
 
   const rows = useMemo(
     () =>
       radars.map((radar) => ({
         radar,
-        person: people.find((p) => p.id === radar.personId),
+        person: peopleCards[radar.personId],
         matches: new Array(matchCounts[radar.id] || 0),
       })),
-    [radars, people, matchCounts]
+    [radars, peopleCards, matchCounts]
   );
 
   const tableRows = rows.map((r) => ({ ...r, id: r.radar.id }));

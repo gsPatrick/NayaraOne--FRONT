@@ -1,13 +1,15 @@
 "use client";
 
 // Campos por tipo de garantia (Caderno M5 §9). Usado no cadastro, no "Completar dados" e na substituição.
-// `form`/`onChange(patch)` vêm de guaranteeForm.js; `support` = { people, depositEntries, otherFlows }.
+// `form`/`onChange(patch)` vêm de guaranteeForm.js; `support` = { depositEntries, otherFlows } (a pessoa fiadora usa PersonPicker).
+import { useState } from "react";
 import FormField from "@/components/molecules/FormField/FormField";
 import Input from "@/components/atoms/Input/Input";
 import Select from "@/components/atoms/Select/Select";
 import Button from "@/components/atoms/Button/Button";
 import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { formatBRL, formatDate } from "@/lib/format";
 import { GUARANTEE_FIELD_LABELS } from "@/lib/labels/juridico";
 import styles from "./novo/page.module.css";
@@ -35,21 +37,33 @@ function FileField({ id, label, file, onChange, required, helper, multiple, acce
   );
 }
 
-function GuarantorFields({ form, set, people, current }) {
-  const extraOptions = people.filter((p) => p.id !== form.guarantorPersonId && !form.additionalGuarantorPersonIds.includes(p.id));
+function GuarantorFields({ form, set, current }) {
+  // Nomes das pessoas escolhidas nesta sessão, só para exibir (o id é o que vai no payload).
+  const [guarantorName, setGuarantorName] = useState("");
+  const [extraNames, setExtraNames] = useState({});
+  const [extraKey, setExtraKey] = useState(0); // remonta o PersonPicker de "outros" para limpar o campo após adicionar
   return (
     <>
       <FormField label="Pessoa fiadora" htmlFor="f-g-guarantor" required helper={current?.guarantorPersonId ? "Já informada na garantia." : "Não pode ser o locador nem o locatário do contrato."}>
-        <Select id="f-g-guarantor" value={form.guarantorPersonId} onChange={(e) => set({ guarantorPersonId: e.target.value })}>
-          <option value="">Selecione</option>
-          {people.map((p) => <option key={p.id} value={p.id}>{p.legalName}</option>)}
-        </Select>
+        <PersonPicker
+          id="f-g-guarantor"
+          personId={form.guarantorPersonId}
+          value={guarantorName}
+          onSelect={({ name, personId }) => { setGuarantorName(personId ? name : ""); set({ guarantorPersonId: personId || "" }); }}
+        />
       </FormField>
-      <FormField label="Outros fiadores" htmlFor="f-g-guarantor-extra" helper={form.additionalGuarantorPersonIds.length ? form.additionalGuarantorPersonIds.map((id) => people.find((p) => p.id === id)?.legalName || "Pessoa").join(", ") : "Opcional"}>
-        <Select id="f-g-guarantor-extra" value="" onChange={(e) => e.target.value && set({ additionalGuarantorPersonIds: [...form.additionalGuarantorPersonIds, e.target.value] })}>
-          <option value="">Adicionar outro fiador</option>
-          {extraOptions.map((p) => <option key={p.id} value={p.id}>{p.legalName}</option>)}
-        </Select>
+      <FormField label="Outros fiadores" htmlFor="f-g-guarantor-extra" helper={form.additionalGuarantorPersonIds.length ? form.additionalGuarantorPersonIds.map((id) => extraNames[id] || "Pessoa").join(", ") : "Opcional"}>
+        <PersonPicker
+          key={extraKey}
+          id="f-g-guarantor-extra"
+          placeholder="Adicionar outro fiador..."
+          onSelect={({ name, personId }) => {
+            if (!personId || personId === form.guarantorPersonId || form.additionalGuarantorPersonIds.includes(personId)) return;
+            setExtraNames((prev) => ({ ...prev, [personId]: name }));
+            set({ additionalGuarantorPersonIds: [...form.additionalGuarantorPersonIds, personId] });
+            setExtraKey((k) => k + 1);
+          }}
+        />
       </FormField>
       <FileField id="f-g-docs" label="Documentos do fiador" multiple required helper={form.documentFiles.length ? `${form.documentFiles.length} arquivo(s) selecionado(s)` : "Documento pessoal, comprovante de renda e de imóvel."} onChange={(files) => set({ documentFiles: files })} />
       <FileField id="f-g-acceptance" label="Termo de aceite assinado pelo fiador" required file={form.acceptanceFile} onChange={(f) => set({ acceptanceFile: f })} />
@@ -148,12 +162,11 @@ function OtherFields({ form, set, otherFlows }) {
 
 export default function GuaranteeTypeFields({ type, form, onChange, support, current = null, showCommon = true }) {
   const set = (patch) => onChange({ ...form, ...patch });
-  const people = support.people || [];
   const needsValue = ["INSURANCE", "SECURITY_DEPOSIT", "CAPITALIZATION"].includes(type);
   const needsValidity = ["GUARANTOR", "INSURANCE", "CAPITALIZATION"].includes(type);
   return (
     <div className={styles.formGrid}>
-      {type === "GUARANTOR" ? <GuarantorFields form={form} set={set} people={people} current={current} /> : null}
+      {type === "GUARANTOR" ? <GuarantorFields form={form} set={set} current={current} /> : null}
       {type === "INSURANCE" ? <InsuranceFields form={form} set={set} /> : null}
       {type === "SECURITY_DEPOSIT" ? <DepositFields form={form} set={set} depositEntries={support.depositEntries || []} /> : null}
       {type === "CAPITALIZATION" ? <CapitalizationFields form={form} set={set} /> : null}

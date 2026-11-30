@@ -10,8 +10,8 @@ import Select from "@/components/atoms/Select/Select";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
 import { createMaintenanceCase, listProjects } from "@/lib/api/construction";
-import { listProperties } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { listConstructionMembers } from "@/lib/api/constructionConfig";
 import { dateOnlyInputToIso, isDateInputInvalid, DATE_INPUT_ERROR_MESSAGE } from "@/lib/format";
 import { MAINTENANCE_CATEGORY_LABELS, MAINTENANCE_SEVERITY_LABELS } from "@/lib/mock/construction";
@@ -28,6 +28,7 @@ export default function NovoChamadoPosObraPage() {
     projectId: "",
     description: "",
     openedByPersonId: "",
+    openedByPersonName: "",
     responsibleUserId: "",
     warrantyDeadlineAt: "",
     category: "",
@@ -38,12 +39,14 @@ export default function NovoChamadoPosObraPage() {
   // Filtra apenas usuários ACTIVE no seletor de responsável.
   const formQuery = useAsyncState(
     async () => {
-      const [properties, projects, people, users] = await Promise.all([listProperties(), listProjects(), listPeople(), listConstructionMembers()]);
-      return { properties: properties || [], projects: projects || [], people: people || [], users: users || [] };
+      // PERF: "Aberto por" agora usa o PersonPicker (busca no servidor), então não baixamos
+      // mais toda a base de pessoas (~30s) para montar o formulário.
+      const [properties, projects, users] = await Promise.all([listPropertiesLean(), listProjects(), listConstructionMembers()]);
+      return { properties: properties || [], projects: projects || [], users: users || [] };
     },
     { key: "obras-pos-obra-novo", isEmpty: () => false }
   );
-  const { properties = [], projects = [], people = [], users = [] } = formQuery.data || {};
+  const { properties = [], projects = [], users = [] } = formQuery.data || {};
 
   function update(field) {
     return (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -106,13 +109,15 @@ export default function NovoChamadoPosObraPage() {
               </Select>
             </FormField>
 
-            <FormField label="Aberto por" htmlFor="f-opened-by" helper="Opcional">
-              <Select id="f-opened-by" value={form.openedByPersonId} onChange={update("openedByPersonId")}>
-                <option value="">Equipe interna</option>
-                {people.map((p) => (
-                  <option key={p.id} value={p.id}>{p.legalName}</option>
-                ))}
-              </Select>
+            <FormField label="Aberto por" htmlFor="f-opened-by" helper="Opcional — deixe em branco para registrar como equipe interna">
+              <PersonPicker
+                id="f-opened-by"
+                value={form.openedByPersonName}
+                personId={form.openedByPersonId}
+                placeholder="Buscar pessoa pelo nome..."
+                unlinkedHint="Nenhuma pessoa selecionada — será registrado como equipe interna."
+                onSelect={({ name, personId }) => setForm((prev) => ({ ...prev, openedByPersonName: name, openedByPersonId: personId || "" }))}
+              />
             </FormField>
 
             <FormField label="Responsável" htmlFor="f-responsible" helper="Opcional">

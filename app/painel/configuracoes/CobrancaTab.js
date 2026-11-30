@@ -2,17 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Input from "@/components/atoms/Input/Input";
-import Select from "@/components/atoms/Select/Select";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listSettings, updateSetting } from "@/lib/api/settings";
-import { toSettingValue, settingsByKey } from "./settingsFormat";
+import { toSettingValue, settingsByKey, integerRangeText, decimalRangeText } from "./settingsFormat";
 import styles from "./page.module.css";
 import { isMfaSettingError, isSettingForbidden, mfaSettingMessage } from "@/lib/settings/errorLabel";
 
@@ -22,6 +19,14 @@ export const BILLING_KEYS = {
   gracePeriodDays: "billing.grace_period_days",
   defaultIndexCode: "billing.default_index_code",
 };
+
+// Campos da aba, descritos para o SettingField (controle Apple-like por tipo): percentuais e carência viram Stepper com faixa; o índice segue como texto.
+const BILLING_FIELDS = [
+  { key: "lateFeePercentage", label: "Multa por atraso (%)", type: "decimal", min: 0, max: 100, maxDecimals: 2 },
+  { key: "interestPercentage", label: "Juros de mora (%)", type: "decimal", min: 0, max: 100, maxDecimals: 2 },
+  { key: "gracePeriodDays", label: "Dias de carência", type: "integer", min: 0 },
+  { key: "defaultIndexCode", label: "Índice de reajuste padrão", type: "text", helper: "Ex.: IGPM" },
+];
 
 // A API valida por schema (SETTINGS_SCHEMA em settings.service.js) e exige o tipo certo —
 // number de verdade para os campos numéricos, não a string que <input type="number"> devolve
@@ -124,53 +129,23 @@ export default function CobrancaTab() {
             (multa e juros: REG-LOC-001; carência: REG-LOC-002), e é essa versão que o cálculo da cobrança usa dali em diante.
           </p>
 
-          <FormField label="Multa por atraso (%)" htmlFor="billing-late-fee">
-            <Input
-              id="billing-late-fee"
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              placeholder="Ex.: 2"
-              value={values.lateFeePercentage}
-              onChange={(e) => handleChange("lateFeePercentage", e.target.value)}
-            />
-          </FormField>
-
-          <FormField label="Juros de mora (%)" htmlFor="billing-interest">
-            <Input
-              id="billing-interest"
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              placeholder="Ex.: 1"
-              value={values.interestPercentage}
-              onChange={(e) => handleChange("interestPercentage", e.target.value)}
-            />
-          </FormField>
-
-          <FormField label="Dias de carência" htmlFor="billing-grace">
-            <Input
-              id="billing-grace"
-              type="number"
-              min="0"
-              step="1"
-              placeholder="Ex.: 5"
-              value={values.gracePeriodDays}
-              onChange={(e) => handleChange("gracePeriodDays", e.target.value)}
-            />
-          </FormField>
-
-          <FormField label="Índice de reajuste padrão" htmlFor="billing-index">
-            <Input
-              id="billing-index"
-              type="text"
-              placeholder="Ex.: IGPM"
-              value={values.defaultIndexCode}
-              onChange={(e) => handleChange("defaultIndexCode", e.target.value)}
-            />
-          </FormField>
+          <div className={styles.settingsList}>
+            {BILLING_FIELDS.map((field) => {
+              const hasRange = typeof field.min === "number" || typeof field.max === "number";
+              const range = hasRange ? (field.type === "integer" ? integerRangeText(field) : (field.type === "decimal" ? decimalRangeText(field) : "")) : "";
+              const helper = [field.helper, range].filter(Boolean).join(" ");
+              return (
+                <SettingField
+                  key={field.key}
+                  id={`billing-${field.key}`}
+                  field={field}
+                  value={values[field.key]}
+                  helper={helper}
+                  onChange={(v) => handleChange(field.key, v)}
+                />
+              );
+            })}
+          </div>
         </div>
       </AsyncState>
     </Card>

@@ -18,8 +18,8 @@ import ContractsNavMenu from "@/components/molecules/ContractsNavMenu/ContractsN
 import Pagination from "@/components/molecules/Pagination/Pagination";
 import RowActions from "@/components/molecules/RowActions/RowActions";
 import Modal from "@/components/organisms/Modal/Modal";
-import { listProperties } from "@/lib/api/properties";
-import { listContracts } from "@/lib/api/legal";
+import { listPropertiesLean } from "@/lib/api/properties";
+import { listContractsPage, getContractsSummary } from "@/lib/api/legal";
 import {
   CONTRACT_TYPE_LABELS,
   CONTRACT_TYPE_TONE,
@@ -35,42 +35,42 @@ export default function ContratosListaPage() {
   const router = useRouter();
   const [actionError, setActionError] = useState("");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
+  // PERF: busca no servidor com debounce — a tabela é paginada no servidor (não baixa todos os contratos).
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedQuery(query.trim()); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [query]);
   useEffect(() => {
     setPage(1);
   }, [pageSize]);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  // M9-D940: carregando, vazio, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
-  const listQuery = useAsyncState(async () => {
-    const [contractsRes, propertiesRes] = await Promise.all([listContracts(), listProperties()]);
-    return { contracts: contractsRes || [], properties: propertiesRes || [] };
-  }, { key: "contratos-lista", isEmpty: (d) => !d || d.contracts.length === 0 });
-  const loaded = listQuery.data;
-  const showKpis = Boolean(loaded) && (listQuery.status === UI_STATE.CONTENT || listQuery.status === UI_STATE.EMPTY);
-  const contracts = useMemo(() => loaded?.contracts || [], [loaded]);
-  const properties = useMemo(() => loaded?.properties || [], [loaded]);
+  // Apoio: imóveis (lean, só p/ nome) + agregados dos contratos (cartões) — sem baixar a lista inteira.
+  const supportQuery = useAsyncState(async () => {
+    const [propertiesRes, summary] = await Promise.all([listPropertiesLean(), getContractsSummary()]);
+    return { properties: propertiesRes || [], summary };
+  }, { key: "contratos-lista:apoio", isEmpty: () => false });
+  const properties = useMemo(() => supportQuery.data?.properties || [], [supportQuery.data]);
+  const summary = supportQuery.data?.summary || { total: 0, totalActiveValue: 0, byStatus: [] };
+
+  // Tabela paginada no servidor (busca por número + filtro de tipo/situação).
+  const pageQuery = useAsyncState(
+    () => listContractsPage({ page, pageSize, search: debouncedQuery, contractType: typeFilter || undefined, status: statusFilter || undefined }),
+    { key: "contratos-lista:pagina", deps: [page, pageSize, debouncedQuery, typeFilter, statusFilter], isEmpty: () => false }
+  );
+  const pageItems = useMemo(() => pageQuery.data?.items || [], [pageQuery.data]);
+  const total = pageQuery.data?.total || 0;
+  const showKpis = Boolean(supportQuery.data) && (supportQuery.status === UI_STATE.CONTENT || supportQuery.status === UI_STATE.EMPTY);
 
   function propertyOf(id) {
     return properties.find((p) => p.id === id) || null;
   }
-
-  const filtered = useMemo(() => {
-    return contracts.filter((c) => {
-      const property = propertyOf(c.propertyId);
-      if (query) {
-        const haystack = `${formatContractLabel(c)} ${property?.name || ""}`.toLowerCase();
-        if (!haystack.includes(query.toLowerCase())) return false;
-      }
-      if (typeFilter && c.contractType !== typeFilter) return false;
-      if (statusFilter && c.status !== statusFilter) return false;
-      return true;
-    });
-  }, [contracts, properties, query, typeFilter, statusFilter]);
 
   function handleDelete() {
     // Não há exclusão de contrato na API, e "Cancelado" deixou de ser etapa do livro (a API recusa): o contrato segue a
@@ -79,16 +79,17 @@ export default function ContratosListaPage() {
     setDeleteTarget(null);
   }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   function resetPage() {
     setPage(1);
   }
 
-  const activeCount = contracts.filter((c) => c.status === "ACTIVE").length;
-  const signingCount = contracts.filter((c) => c.status === "SIGNING").length;
-  const totalValue = contracts.reduce((s, c) => s + Number(c.totalValue || 0), 0);
+  const statusCountOf = (s) => (summary.byStatus.find((r) => r.status === s)?.count || 0);
+  const totalContracts = summary.total;
+  const activeCount = statusCountOf("ACTIVE");
+  const signingCount = statusCountOf("SIGNING");
+  const totalValue = summary.totalActiveValue;
 
   const columns = [
     {
@@ -140,7 +141,7 @@ export default function ContratosListaPage() {
       {/* M9-D850 (F07): os indicadores só existem com o dado carregado; em 403, erro, carga ou sem conexão sem dado não aparece 0 nem R$ 0,00 como se fosse resultado. */}
       {showKpis ? (
         <div className={styles.grid}>
-          <StatTile label="Total de contratos" value={contracts.length} tone="neutral" icon="signature" />
+          <StatTile label="Total de contratos" value={totalContracts} tone="neutral" icon="signature" />
           <StatTile label="Ativos" value={activeCount} tone="success" icon="check" />
           <StatTile label="Em assinatura" value={signingCount} tone="info" icon="pencil" />
           <StatTile label="Valor total" value={formatBRL(totalValue)} tone="neutral" icon="money" />
@@ -152,7 +153,7 @@ export default function ContratosListaPage() {
           <SearchInput
             placeholder="Buscar por número ou imóvel..."
             value={query}
-            onChange={(e) => { setQuery(e.target.value); resetPage(); }}
+            onChange={(e) => setQuery(e.target.value)}
           />
           <Select className={styles.filter} value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); resetPage(); }}>
             <option value="">Todos os tipos</option>
@@ -167,7 +168,7 @@ export default function ContratosListaPage() {
             ))}
           </Select>
         </div>
-        <AsyncState result={listQuery} loadingLabel="Carregando contratos..." emptyTitle="Nenhum contrato cadastrado" emptyDescription="Cadastre o primeiro contrato." emptyAction={{ label: "Novo contrato", href: "/painel/contratos/lista/novo" }}>
+        <AsyncState result={pageQuery} loadingLabel="Carregando contratos..." emptyTitle="Nenhum contrato cadastrado" emptyDescription="Cadastre o primeiro contrato." emptyAction={{ label: "Novo contrato", href: "/painel/contratos/lista/novo" }}>
           <Table columns={columns} rows={pageItems} emptyMessage="Nenhum contrato encontrado." />
         </AsyncState>
         <div className={styles.paginationRow}>

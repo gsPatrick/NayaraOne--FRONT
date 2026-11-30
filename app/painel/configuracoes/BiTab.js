@@ -2,12 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
-import Input from "@/components/atoms/Input/Input";
-import FormField from "@/components/molecules/FormField/FormField";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
 import Spinner from "@/components/atoms/Spinner/Spinner";
+import SettingField from "./SettingField";
 import { listSettings, updateSetting } from "@/lib/api/settings";
 import { NatureLegend } from "@/components/molecules/analytics/NatureSeriesChart/NatureSeriesChart";
 import styles from "./page.module.css";
@@ -347,34 +345,20 @@ export default function BiTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>
-                {group.fields.map((field) => (
-                  <div key={field.key}>
-                    {field.type === "text" || field.type === "number" ? (
-                      <FormField label={field.label} htmlFor={`bi-${field.key}`} helper={field.helper}>
-                        <Input
-                          id={`bi-${field.key}`}
-                          type={field.type === "number" ? "number" : "text"}
-                          value={values[field.key] ?? ""}
-                          onChange={(e) => setValues((prev) => ({
-                            ...prev,
-                            [field.key]: field.type === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value,
-                          }))}
-                        />
-                      </FormField>
-                    ) : (
-                      <>
-                        <Checkbox
-                          id={`bi-${field.key}`}
-                          label={field.label}
-                          checked={Boolean(values[field.key])}
-                          onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.checked }))}
-                        />
-                        {field.helper ? <p>{field.helper}</p> : null}
-                      </>
-                    )}
-                  </div>
-                ))}
+              <div className={styles.settingsList}>
+                {group.fields.map((field) => {
+                  const id = `bi-${field.key}`;
+                  return (
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={field.helper}
+                      onChange={(v) => setValues((prev) => ({ ...prev, [field.key]: v }))}
+                    />
+                  );
+                })}
               </div>
             </div>
           ))}

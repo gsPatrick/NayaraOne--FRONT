@@ -22,7 +22,7 @@ import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import FileDropInput from "@/components/molecules/FileDropInput/FileDropInput";
 import { listLossCases, openLossCase, decideLossCase, listInventoryItems, listInventoryLocations, listAssets, listLossCaseAnomalies } from "@/lib/api/inventory";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { uploadFile } from "@/lib/api/legal";
 import { formatBRL, formatDateTime, formatQuantity, toNumber } from "@/lib/format";
 import { friendlyFinanceError } from "@/lib/finance/extras";
@@ -68,14 +68,11 @@ export default function PerdasPage() {
   // M9-D850: carregando, vazio, erro, 403 e offline vêm do padrão único de estados.
   const casesQuery = useAsyncState(
     async () => {
-      const [cases, items, locations, assets, people, nayFlags] = await Promise.all([
+      const [cases, items, locations, assets, nayFlags] = await Promise.all([
         listLossCases(),
         listInventoryItems(),
         listInventoryLocations(),
         listAssets(),
-        // Nome do responsável é só exibição — sem permissão de leitura de Contatos a tela continua
-        // funcionando (mostra "Responsável definido"); a falha fica registrada no aviso do topo.
-        listPeople().catch(lookupFallback("as pessoas")),
         // Indícios da NAY são só contexto de leitura: a falha é registrada e a tela segue sem os indícios.
         listLossCaseAnomalies()
           .then((analysis) => {
@@ -85,11 +82,15 @@ export default function PerdasPage() {
           })
           .catch(lookupFallback("os indícios da NAY", {})),
       ]);
-      return { cases: cases || [], items: items || [], locations: locations || [], assets: assets || [], people: people || [], nayFlags: nayFlags || {} };
+      // PERF: nome do responsável é só exibição — resolvemos só os citados nos casos (getPeopleNames),
+      // nunca a base inteira de Contatos (~6 mil, 10–31s). Sem permissão de leitura, a tela segue
+      // funcionando e a falha fica no aviso do topo.
+      const peopleNames = await getPeopleNames((cases || []).map((c) => c.responsiblePersonId)).catch(lookupFallback("as pessoas", {}));
+      return { cases: cases || [], items: items || [], locations: locations || [], assets: assets || [], peopleNames, nayFlags: nayFlags || {} };
     },
     { key: "estoque-perdas", isEmpty: (d) => !d || d.cases.length === 0 }
   );
-  const { cases = [], items = [], locations = [], assets = [], people = [], nayFlags = {} } = casesQuery.data || {};
+  const { cases = [], items = [], locations = [], assets = [], peopleNames = {}, nayFlags = {} } = casesQuery.data || {};
   const load = casesQuery.reload;
 
   const evidenceIds = form.evidenceFileIds;
@@ -212,7 +213,7 @@ export default function PerdasPage() {
 
   function personName(id) {
     if (!id) return "";
-    return people.find((p) => p.id === id)?.legalName || "";
+    return peopleNames[id] || "";
   }
 
   function itemName(id) {

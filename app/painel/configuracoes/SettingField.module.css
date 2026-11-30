@@ -1,0 +1,83 @@
+/* Linha de configuração estilo iOS: limpa, pouco texto, controle à vista. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+.row:last-child { border-bottom: none; }
+
+/* cabeçalho: rótulo à esquerda, (toggle inline à direita quando booleano) */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: default;
+}
+
+/* valor em vigor, bem curto e discreto */
+.badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-canvas-sunken, rgba(0, 0, 0, 0.05));
+  color: var(--color-ink-muted);
+  font-size: var(--text-micro, 0.72rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* botão ⌄ que revela a explicação longa */
+.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: transform var(--duration-base, 0.24s) var(--ease-out-expo, ease), background var(--duration-fast, 0.12s) ease;
+}
+.info:hover { background: var(--color-canvas-sunken, rgba(0, 0, 0, 0.05)); color: var(--color-ink); }
+.infoOpen { transform: rotate(180deg); }
+
+/* toggle inline (booleano) empurrado para a direita */
+.inlineControl { margin-left: auto; flex-shrink: 0; }
+
+/* controle em linha própria (stepper/segmented) */
+.control { display: flex; }
+
+.helper {
+  margin: 0;
+  font-size: var(--text-caption, 0.8125rem);
+  line-height: var(--leading-normal);
+  color: var(--color-ink-muted);
+  background: var(--color-canvas-sunken, rgba(0, 0, 0, 0.03));
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+}
+
+.error { margin: 0; font-size: var(--text-caption, 0.8125rem); color: var(--color-danger); }
+
+.text {
+  width: 100%;
+  max-width: 420px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-control-border, var(--color-border));
+  border-radius: var(--radius-md, 12px);
+  background: var(--color-canvas-raised, #fff);
+  color: var(--color-ink);
+  font-size: var(--text-body-sm);
+}
+.text:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring, var(--color-brand)); outline-offset: 1px; }

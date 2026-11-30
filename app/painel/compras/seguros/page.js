@@ -23,12 +23,13 @@ import {
   listInsurancePolicyInstallments, payInsurancePolicyInstallment,
 } from "@/lib/api/procurement";
 import { uploadFile, listContracts } from "@/lib/api/legal";
-import { listProperties } from "@/lib/api/properties";
-import { listFinancialEntries } from "@/lib/api/finance";
-import { listPeople } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
+import { listFinancialEntriesPage } from "@/lib/api/finance";
+import { getPeopleNames } from "@/lib/api/people";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
+import { reportLookupProblem } from "@/lib/asyncState/lookup";
 import { formatDate, formatDateTime, formatBRL, toNumber, formatContractLabel } from "@/lib/format";
 
-import { lookupFallback } from "@/lib/asyncState/lookup";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 const POLICY_STATUS_LABELS = { DRAFT: "Rascunho", QUOTED: "Cotada", ISSUED: "Emitida", ACTIVE: "Ativa", EXPIRED: "Expirada", CANCELED: "Cancelada" };
@@ -76,6 +77,41 @@ const CLAIM_EVENT_LABELS = { OPENED: "Sinistro aberto", SUBMITTED: "Submetido", 
 const FORM_GAP_STYLE = { display: "flex", flexDirection: "column", gap: "var(--space-5)" };
 const SECTION_STYLE = { marginTop: "var(--space-6)", paddingTop: "var(--space-5)", borderTop: "1px solid var(--color-border)" };
 
+// PERF (30/11/2026): antes a tela baixava TODOS os ~13 mil lançamentos SETTLED de uma vez só pra
+// preencher este seletor de baixa de parcela legada (parcelas sem lançamento de prêmio vinculado).
+// Agora é um type-ahead com busca no servidor (descrição) + debounce, mantendo a MESMA trava de
+// segurança: só lançamentos a pagar (PAYABLE) de valor idêntico ao da parcela ficam selecionáveis.
+function SettledEntryPicker({ amount, value, onChange }) {
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState([]);
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) { setMatches([]); return undefined; }
+    let cancelled = false;
+    const cents = Math.round(toNumber(amount) * 100);
+    const t = setTimeout(() => {
+      listFinancialEntriesPage({ status: "SETTLED", nature: "PAYABLE", search: term, pageSize: 20 })
+        .then((res) => {
+          if (cancelled) return;
+          setMatches((res.items || []).filter((e) => e.nature === "PAYABLE" && Math.round(toNumber(e.amount) * 100) === cents));
+        })
+        .catch((error) => { reportLookupProblem("os lançamentos liquidados", error); if (!cancelled) setMatches([]); });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [query, amount]);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, width: 320 }}>
+      <Input placeholder="Buscar lançamento liquidado pela descrição..." value={query} onChange={(e) => setQuery(e.target.value)} />
+      <Select value={value || ""} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{query.trim().length < 2 ? "Digite para buscar o lançamento..." : matches.length ? "Selecione o lançamento liquidado..." : "Nenhum lançamento liquidado de mesmo valor encontrado"}</option>
+        {matches.map((e) => (
+          <option key={e.id} value={e.id}>{e.description} — {formatBRL(e.amount)}</option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
 export default function SegurosPage() {
   const { confirm, ConfirmDialog } = useConfirm();
   const [policies, setPolicies] = useState([]);
@@ -87,11 +123,11 @@ export default function SegurosPage() {
   // BUG REAL CORRIGIDO (auditoria contratual, 2026-10-07): o formulário deixava criar uma
   // apólice inteiramente vazia (nenhum campo era obrigatório no front, e o backend aceita
   // coverageSummary ausente) — coverageSummary agora é obrigatório antes de salvar.
-  const [form, setForm] = useState({ coverageSummary: "", propertyId: "", contractId: "", partyPersonId: "", partyRole: "INSURED" });
+  const [form, setForm] = useState({ coverageSummary: "", propertyId: "", contractId: "", partyPersonId: "", partyName: "", partyRole: "INSURED" });
   const [properties, setProperties] = useState([]);
   const [contracts, setContracts] = useState([]);
-  const [people, setPeople] = useState([]);
-  const [formOptionsUnavailable, setFormOptionsUnavailable] = useState({ properties: false, contracts: false, people: false });
+  const [peopleNames, setPeopleNames] = useState({});
+  const [formOptionsUnavailable, setFormOptionsUnavailable] = useState({ properties: false, contracts: false });
 
   const [detailModal, setDetailModal] = useState(null); // { policy }
   const [claimForm, setClaimForm] = useState({ description: "", claimAmount: "" });
@@ -104,10 +140,6 @@ export default function SegurosPage() {
   // apólice (abertas/fechadas antes) são descartadas em vez de sobrescrever o estado atual.
   const currentPolicyIdRef = useRef(null);
   const [payForm, setPayForm] = useState({}); // { [installmentId]: financialEntryId }
-  // GAP REAL CORRIGIDO (reauditoria externa Nayara, 2026-10-08): o campo pedia o UUID do
-  // lançamento financeiro digitado à mão — sem busca nenhuma, impossível de usar na prática.
-  // Lista os lançamentos SETTLED da empresa pra escolher por descrição/valor.
-  const [settledEntries, setSettledEntries] = useState([]);
 
   // GAP REAL CORRIGIDO (auditoria Marco 7, 2026-10-08): quoteInsurancePolicy ia com payload
   // vazio — insurance.service.js#quotePolicy repassa o quoteRequest pro adapter, que usa
@@ -124,10 +156,6 @@ export default function SegurosPage() {
   // campos reais no payload.
   const [issueTarget, setIssueTarget] = useState(null);
   const [issueForm, setIssueForm] = useState({ effectiveDate: "", expiryDate: "", installmentsCount: "1" });
-
-  useEffect(() => {
-    listFinancialEntries({ status: "SETTLED" }).then(setSettledEntries).catch(lookupFallback("os lançamentos liquidados"));
-  }, []);
 
   async function loadDocuments(policyId) {
     setDetailLoading((s) => ({ ...s, documents: true }));
@@ -210,19 +238,21 @@ export default function SegurosPage() {
     async () => {
       const data = await listInsurancePolicies();
       setPolicies(data || []);
+      // PERF (30/11/2026): não baixa mais a base inteira de pessoas — resolve só os nomes dos segurados/
+      // beneficiários citados nas apólices (getPeopleNames), como apoio ao nome que a API já devolve.
+      const ids = (data || []).flatMap((p) => (p.parties || []).map((party) => party.personId)).filter(Boolean);
+      getPeopleNames(ids).then((names) => setPeopleNames(names || {})).catch((error) => reportLookupProblem("as pessoas", error));
       return { policies: data || [] };
     },
     { isEmpty: () => false }
   );
   function loadFormOptions() {
-    Promise.allSettled([listProperties(), listContracts(), listPeople()]).then(([props, contrs, ppl]) => {
+    Promise.allSettled([listPropertiesLean(), listContracts()]).then(([props, contrs]) => {
       setProperties(props.status === "fulfilled" ? props.value || [] : []);
       setContracts(contrs.status === "fulfilled" ? contrs.value || [] : []);
-      setPeople(ppl.status === "fulfilled" ? ppl.value || [] : []);
       setFormOptionsUnavailable({
         properties: props.status === "rejected",
         contracts: contrs.status === "rejected",
-        people: ppl.status === "rejected",
       });
     });
   }
@@ -244,7 +274,7 @@ export default function SegurosPage() {
         parties: form.partyPersonId ? [{ personId: form.partyPersonId, partyRole: form.partyRole }] : undefined,
       });
       setCreateOpen(false);
-      setForm({ coverageSummary: "", propertyId: "", contractId: "", partyPersonId: "", partyRole: "INSURED" });
+      setForm({ coverageSummary: "", propertyId: "", contractId: "", partyPersonId: "", partyName: "", partyRole: "INSURED" });
       load();
     } catch (err) {
       setActionError(err?.message || "Não foi possível criar a apólice.");
@@ -422,7 +452,7 @@ export default function SegurosPage() {
   }
 
   function partyName(party) {
-    return party.personName || people.find((person) => person.id === party.personId)?.legalName || "";
+    return party.personName || peopleNames[party.personId] || "";
   }
   function linkedContractLabel(policy) {
     const c = policy.linkedContract;
@@ -544,13 +574,14 @@ export default function SegurosPage() {
               })}
             </Select>
           </FormField>
-          <FormField label="Segurado / beneficiário (opcional)" helper={formOptionsUnavailable.people ? "Seu perfil não tem acesso aos contatos — a apólice pode ser criada sem segurado." : undefined}>
-            <Select value={form.partyPersonId} disabled={formOptionsUnavailable.people} onChange={(e) => setForm((p) => ({ ...p, partyPersonId: e.target.value }))}>
-              <option value="">Nenhum</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>{p.legalName || p.name || "pessoa sem nome"}</option>
-              ))}
-            </Select>
+          <FormField label="Segurado / beneficiário (opcional)">
+            <PersonPicker
+              value={form.partyName}
+              personId={form.partyPersonId}
+              placeholder="Buscar contato pelo nome..."
+              unlinkedHint="Nenhum contato selecionado — a apólice pode ser criada sem segurado."
+              onSelect={({ name, personId }) => setForm((p) => ({ ...p, partyName: name, partyPersonId: personId || "" }))}
+            />
           </FormField>
           {form.partyPersonId ? (
             <FormField label="Papel do segurado/beneficiário">
@@ -725,21 +756,13 @@ export default function SegurosPage() {
                           </Button>
                         </div>
                       ) : (
-                        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                          <Select
+                        <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+                          <SettledEntryPicker
+                            amount={inst.amount}
                             value={payForm[inst.id] || ""}
-                            onChange={(e) => setPayForm((p) => ({ ...p, [inst.id]: e.target.value }))}
-                            style={{ width: 320 }}
-                          >
-                            <option value="">Selecione o lançamento liquidado...</option>
-                            {settledEntries
-                              .filter((e) => e.nature === "PAYABLE")
-                              .filter((e) => Math.round(toNumber(e.amount) * 100) === Math.round(toNumber(inst.amount) * 100))
-                              .map((e) => (
-                                <option key={e.id} value={e.id}>{e.description} — {formatBRL(e.amount)}</option>
-                              ))}
-                          </Select>
-                          <Button size="sm" onClick={() => handlePayInstallment(inst.id)} loading={busyId === inst.id}>Dar baixa</Button>
+                            onChange={(entryId) => setPayForm((p) => ({ ...p, [inst.id]: entryId }))}
+                          />
+                          <Button size="sm" disabled={!payForm[inst.id]} onClick={() => handlePayInstallment(inst.id)} loading={busyId === inst.id}>Dar baixa</Button>
                         </div>
                       )
                     ) : null}

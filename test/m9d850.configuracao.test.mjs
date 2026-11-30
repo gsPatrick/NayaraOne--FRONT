@@ -25,9 +25,9 @@ test("m9d850 o Salvar fica desabilitado enquanto um campo alterado está fora da
   assert.deepEqual(invalidChangedFields(fields, original, original), [], "campo intocado nunca bloqueia");
 });
 
-test("m9d850 a aba liga o erro ao sair do campo (onBlur) e desabilita o Salvar", () => {
-  assert.match(fonte, /onBlur=\{\(\) => setTouched/);
-  assert.match(fonte, /error=\{touched\[field\.key\] \? integerFieldError\(field, values\[field\.key\]\) : null\}/);
+test("m9d850 a aba mostra o erro de faixa do campo inteiro e desabilita o Salvar", () => {
+  assert.match(fonte, /integerFieldError\(field, values\[field\.key\]\)/);
+  assert.match(fonte, /error=\{message\}/);
   assert.match(fonte, /disabled=\{loading \|\| blocked\}/);
 });
 

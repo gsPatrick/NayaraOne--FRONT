@@ -11,6 +11,7 @@ import Alert from "@/components/molecules/Alert/Alert";
 import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import FormField from "@/components/molecules/FormField/FormField";
 import Select from "@/components/atoms/Select/Select";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { addContractParty } from "@/lib/api/legal";
 import { PARTY_ROLE_LABELS } from "@/lib/labels/juridico";
 import { legalErrorMessage } from "@/lib/legal/legalErrors";
@@ -18,8 +19,11 @@ import styles from "./page.module.css";
 
 const EDITABLE = ["DRAFT", "DOCUMENTS_PENDING"];
 
-export default function PartiesCard({ contract, parties, people, personOf, onChanged, onNotice }) {
+export default function PartiesCard({ contract, parties, personOf, onChanged, onNotice }) {
   const [form, setForm] = useState({ personId: "", partyRole: "LANDLORD", representedByPersonId: "" });
+  // Nomes só para exibir no PersonPicker (não vão no corpo enviado à API).
+  const [personName, setPersonName] = useState("");
+  const [proxyName, setProxyName] = useState("");
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,6 +36,8 @@ export default function PartiesCard({ contract, parties, people, personOf, onCha
     try {
       await addContractParty(contract.id, form);
       setForm({ personId: "", partyRole: "LANDLORD", representedByPersonId: "" });
+      setPersonName("");
+      setProxyName("");
       setOpen(false);
       onNotice({ tone: "success", text: "Parte incluída no contrato." });
       await onChanged();
@@ -75,10 +81,12 @@ export default function PartiesCard({ contract, parties, people, personOf, onCha
           {error ? <Alert tone="danger" className={styles.notice}>{error}</Alert> : null}
           <div className={styles.formGrid}>
             <FormField label="Pessoa" htmlFor="f-add-party-person" required>
-              <Select id="f-add-party-person" value={form.personId} onChange={set("personId")}>
-                <option value="">Selecione</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.legalName}</option>)}
-              </Select>
+              <PersonPicker
+                id="f-add-party-person"
+                personId={form.personId}
+                value={personName}
+                onSelect={({ name, personId }) => { setPersonName(personId ? name : ""); setForm((prev) => ({ ...prev, personId: personId || "" })); }}
+              />
             </FormField>
             <FormField label="Papel" htmlFor="f-add-party-role" required>
               <Select id="f-add-party-role" value={form.partyRole} onChange={set("partyRole")}>
@@ -86,10 +94,13 @@ export default function PartiesCard({ contract, parties, people, personOf, onCha
               </Select>
             </FormField>
             <FormField label="Representada por procurador" htmlFor="f-add-party-proxy" helper="Opcional — com procurador, o checklist passa a exigir a procuração.">
-              <Select id="f-add-party-proxy" value={form.representedByPersonId} onChange={set("representedByPersonId")}>
-                <option value="">Sem procurador</option>
-                {people.filter((p) => p.id !== form.personId).map((p) => <option key={p.id} value={p.id}>{p.legalName}</option>)}
-              </Select>
+              <PersonPicker
+                id="f-add-party-proxy"
+                personId={form.representedByPersonId}
+                value={proxyName}
+                placeholder="Sem procurador — buscar contato..."
+                onSelect={({ name, personId }) => { setProxyName(personId ? name : ""); setForm((prev) => ({ ...prev, representedByPersonId: personId || "" })); }}
+              />
             </FormField>
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>

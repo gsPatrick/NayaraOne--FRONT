@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Input from "@/components/atoms/Input/Input";
 import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listSettings, updateSetting } from "@/lib/api/settings";
@@ -15,6 +14,9 @@ import { isMfaSettingError, isSettingForbidden, mfaSettingMessage } from "@/lib/
 import { KEYS, DEFAULTS, DOCUMENT_TYPE_OPTIONS, FIELD_OPTIONS, CART_DAYS_RANGE, parseList, serializeList, validate } from "@/lib/settings/imoveisCrm";
 import { settingsByKey } from "./settingsFormat";
 import styles from "./page.module.css";
+
+// Validade do link do carrinho como linha de configuração (Stepper): inteiro na faixa CART_DAYS_RANGE.
+const CART_DAYS_FIELD = { key: KEYS.cartDays, label: "Validade do link do carrinho (dias)", type: "integer", min: CART_DAYS_RANGE.min, max: CART_DAYS_RANGE.max };
 
 // Imóveis e CRM (Marco 3, verificação de 11/11/2026): o que o gate de publicação exige (documentos com arquivo e campos
 // obrigatórios, decididos pelo Motor de Regras — REG-IMO-DOCS-001 e REG-IMO-FIELDS-001) e a validade do link do carrinho.
@@ -98,30 +100,36 @@ export default function ImoveisCrmTab() {
             </div>
           ) : null}
 
-          <fieldset className="formGridFull">
-            <legend>Documentos exigidos para publicar (só contam com o arquivo anexado)</legend>
-            {DOCUMENT_TYPE_OPTIONS.map((o) => (
-              <Checkbox key={o.value} id={`imo-doc-${o.value}`} label={o.label} checked={values.documentTypes.includes(o.value)} onChange={() => toggle("documentTypes", o.value)} />
-            ))}
+          <fieldset className={`formGridFull ${styles.optionFieldset}`}>
+            <legend className={styles.optionLegend}>Documentos exigidos para publicar (só contam com o arquivo anexado)</legend>
+            <div className={styles.optionGrid}>
+              {DOCUMENT_TYPE_OPTIONS.map((o) => (
+                <Checkbox key={o.value} id={`imo-doc-${o.value}`} label={o.label} checked={values.documentTypes.includes(o.value)} onChange={() => toggle("documentTypes", o.value)} />
+              ))}
+            </div>
             {errors.documentTypes ? <p role="alert">{errors.documentTypes}</p> : null}
           </fieldset>
 
-          <fieldset className="formGridFull">
-            <legend>Campos obrigatórios para publicar</legend>
-            {FIELD_OPTIONS.map((o) => (
-              <Checkbox key={o.value} id={`imo-field-${o.value}`} label={o.label} checked={values.fields.includes(o.value)} onChange={() => toggle("fields", o.value)} />
-            ))}
+          <fieldset className={`formGridFull ${styles.optionFieldset}`}>
+            <legend className={styles.optionLegend}>Campos obrigatórios para publicar</legend>
+            <div className={styles.optionGrid}>
+              {FIELD_OPTIONS.map((o) => (
+                <Checkbox key={o.value} id={`imo-field-${o.value}`} label={o.label} checked={values.fields.includes(o.value)} onChange={() => toggle("fields", o.value)} />
+              ))}
+            </div>
             {errors.fields ? <p role="alert">{errors.fields}</p> : null}
           </fieldset>
 
-          <FormField
-            label="Validade do link do carrinho (dias)"
-            htmlFor="imo-cart-days"
-            helper={`Entre ${CART_DAYS_RANGE.min} e ${CART_DAYS_RANGE.max}. Vale para o carrinho criado sem data própria.`}
-            error={errors.cartDays}
-          >
-            <Input id="imo-cart-days" inputMode="numeric" value={values.cartDays} onChange={(e) => setValues((prev) => ({ ...prev, cartDays: e.target.value.replace(/\D/g, "") }))} />
-          </FormField>
+          <div className={styles.settingsList}>
+            <SettingField
+              id="imo-cart-days"
+              field={CART_DAYS_FIELD}
+              value={values.cartDays}
+              helper={`Entre ${CART_DAYS_RANGE.min} e ${CART_DAYS_RANGE.max}. Vale para o carrinho criado sem data própria.`}
+              error={errors.cartDays}
+              onChange={(v) => setValues((prev) => ({ ...prev, cartDays: v }))}
+            />
+          </div>
         </div>
       </AsyncState>
     </Card>

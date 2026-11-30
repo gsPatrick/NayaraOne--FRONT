@@ -1,6 +1,156 @@
-.wrap { display: flex; flex-direction: column; gap: var(--space-3); }
-.ok { margin: 0; font-size: var(--text-caption); color: var(--color-ink-muted); }
-.list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.item { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-warning); border-radius: var(--radius-sm); background: var(--color-warning-soft); font-size: var(--text-caption); }
-.reason { color: var(--color-ink-muted); }
-.detail { flex-basis: 100%; color: var(--color-ink-muted); }
+/* Faixa de qualidade — MESMO layout do cartão "NAY · Inteligência & Qualidade dos dados":
+   painel dourado + mural de notas adesivas (papel âmbar, leve rotação, canto dobrado). */
+
+.insights {
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(190, 145, 48, 0.09) 0%, rgba(190, 145, 48, 0) 46%),
+    var(--color-canvas-sunken);
+  border: 1px solid var(--color-border);
+}
+
+.insightsHead { margin-bottom: var(--space-5); }
+
+.insightsTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-h3);
+  color: var(--color-ink);
+}
+
+.insightsSpark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  color: #fff;
+  background: linear-gradient(135deg, #be9130, #8a6620);
+  box-shadow: var(--shadow-brand);
+}
+
+.insightsSub {
+  margin-top: var(--space-1);
+  font-size: var(--text-body-sm);
+  color: var(--color-ink-muted);
+}
+
+/* Mural de notas */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.note {
+  --note-bg: #fbf3dc;
+  --note-border: #ecd7a0;
+  --note-accent: #8a6620;
+  --note-chip: rgba(138, 102, 32, 0.16);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--note-bg);
+  border: 1px solid var(--note-border);
+  box-shadow: var(--shadow-md);
+  transition: transform var(--duration-base) var(--ease-spring), box-shadow var(--duration-base) var(--ease-out-expo);
+}
+
+.notes .note:nth-child(3n + 1) { transform: rotate(-1.4deg); }
+.notes .note:nth-child(3n + 2) { transform: rotate(0.9deg); }
+.notes .note:nth-child(3n + 3) { transform: rotate(-0.5deg); }
+
+.note:hover {
+  transform: rotate(0deg) translateY(-4px) scale(1.015);
+  box-shadow: var(--shadow-lg);
+  z-index: 2;
+}
+
+.noteHead { display: flex; align-items: center; gap: var(--space-2); }
+
+.noteIcon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--note-chip);
+  color: var(--note-accent);
+}
+
+.noteKind {
+  font-size: var(--text-micro);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--note-accent);
+}
+
+.noteMetric {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-caption);
+  font-weight: 800;
+  color: var(--note-accent);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.noteTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-ink);
+}
+
+.noteBody {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-ink-soft);
+}
+
+/* Canto dobrado (efeito papel) */
+.noteFold {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  border-bottom-right-radius: var(--radius-md);
+  background: linear-gradient(135deg, transparent 50%, rgba(23, 19, 16, 0.08) 50%);
+}
+
+/* Estado "tudo confiável". */
+.ok {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+.okDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-success-soft, rgba(30, 122, 76, 0.14));
+  color: var(--color-success);
+}
+
+@media (max-width: 640px) {
+  .insights { padding: var(--space-5) var(--space-4); }
+  .note { transform: rotate(0deg) !important; }
+}

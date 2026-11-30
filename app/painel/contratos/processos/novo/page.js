@@ -16,7 +16,7 @@ import { lookupFallback } from "@/lib/asyncState/lookup";
 import { withCurrentUser } from "@/lib/legal/useActiveUsers";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listContracts, createLegalCase } from "@/lib/api/legal";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { apiFetch } from "@/lib/api/client";
 import { CASE_TYPE_LABELS } from "@/lib/mock/legal";
 import { CASE_RISK_LABELS } from "@/lib/labels/juridico";
@@ -49,7 +49,7 @@ export default function NovoProcessoPage() {
     // FIX (reportado pela cliente): usuário suspenso/de QA aparecia no seletor e, pior, vinha
     // PRÉ-SELECIONADO por padrão. Além de filtrar por ACTIVE, agora nunca pré-selecionamos
     // nenhum usuário — o campo começa vazio e obriga escolha explícita.
-    return Promise.all([listContracts(), listProperties(), apiFetch("/users?status=ACTIVE").catch(lookupFallback("os usuários"))])
+    return Promise.all([listContracts(), listPropertiesLean(), apiFetch("/users?status=ACTIVE").catch(lookupFallback("os usuários"))])
       .then(([contractsRes, propertiesRes, usersRes]) => {
         setContracts(contractsRes || []);
         setProperties(propertiesRes || []);

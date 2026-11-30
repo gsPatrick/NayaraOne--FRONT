@@ -25,8 +25,8 @@ import {
   PROPOSAL_ALLOWED_TRANSITIONS,
   listOpportunities,
 } from "@/lib/api/crm";
-import { listProperties } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
+import { getPeopleNames } from "@/lib/api/people";
 import { STAGES } from "@/lib/mock/opportunities";
 import { formatBRL, formatDate, formatDateTime, dateOnlyInputToIso, isDateInputInvalid, DATE_INPUT_ERROR_MESSAGE, toNumber } from "@/lib/format";
 import styles from "./page.module.css";
@@ -61,7 +61,8 @@ export default function PropostasPage() {
   const [proposals, setProposals] = useState([]);
   const [opportunities, setOpportunities] = useState([]);
   const [properties, setProperties] = useState([]);
-  const [people, setPeople] = useState([]);
+  // PERF: em vez de baixar toda a base de pessoas (~30s), guardamos só o mapa id→nome das pessoas citadas nas oportunidades.
+  const [peopleNames, setPeopleNames] = useState({});
   const [actionError, setActionError] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -70,11 +71,13 @@ export default function PropostasPage() {
   // M9-D850: propostas, oportunidades, imóveis e pessoas carregam pelo padrão de estados (carregando, 403, sem conexão, tentar de novo).
   const loadQuery = useAsyncState(
     async () => {
-      const [p, o, props, ppl] = await Promise.all([listProposals(), listOpportunities(), listProperties(), listPeople()]);
+      const [p, o, props] = await Promise.all([listProposals(), listOpportunities(), listPropertiesLean()]);
+      // PERF: resolve só os nomes das pessoas citadas nas oportunidades, não a base inteira.
+      const names = await getPeopleNames((o || []).map((opp) => opp.personId)).catch(() => ({}));
       setProposals(p);
       setOpportunities(o);
       setProperties(props);
-      setPeople(ppl || []);
+      setPeopleNames(names || {});
       return { proposals: p };
     },
     { isEmpty: () => false }
@@ -85,7 +88,7 @@ export default function PropostasPage() {
     [proposals, statusFilter]
   );
 
-  const personName = (id) => people.find((p) => p.id === id)?.legalName || "Sem pessoa vinculada";
+  const personName = (id) => peopleNames[id] || "Sem pessoa vinculada";
   const opportunityLabel = (id) => {
     const opp = opportunities.find((o) => o.id === id);
     if (!opp) return "Sem oportunidade vinculada";

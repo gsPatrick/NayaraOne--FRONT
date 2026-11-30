@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Alert from "@/components/molecules/Alert/Alert";
 import Spinner from "@/components/atoms/Spinner/Spinner";
+import Icon from "@/components/atoms/Icon/Icon";
 import BiBanner from "@/components/molecules/analytics/BiBanner/BiBanner";
 import { getCommandCenter } from "@/lib/api/analytics";
 import { listProjects } from "@/lib/api/construction";
@@ -16,21 +17,24 @@ import styles from "./CommandCenter.module.css";
 function Brief({ brief }) {
   return (
     <section className={styles.brief} data-command-brief={brief.available ? "available" : "unavailable"}>
-      <h3 className={styles.briefTitle}>Briefing da NAY Diretoria</h3>
+      <h3 className={styles.briefTitle}>
+        <span className={styles.briefMark} aria-hidden="true"><Icon name="radar" size={16} /></span>
+        Briefing da NAY Diretoria
+      </h3>
       {brief.available ? (
         <>
           <ul className={styles.briefList}>
             {brief.items.map((i) => (
-              <li key={i.refId}>
+              <li key={i.refId} className={styles.briefItem}>
                 {i.fato} {i.variacao || ""}
                 <span className={styles.briefSource}> Fonte: {(i.fonte || []).map((f) => f.metricCode).join(", ")}{i.freshness?.label ? ` · ${i.freshness.label}` : ""}</span>
               </li>
             ))}
           </ul>
-          {brief.closing ? <p className={styles.meta}>{brief.closing}</p> : null}
+          {brief.closing ? <p className={styles.briefClosing}>{brief.closing}</p> : null}
         </>
       ) : (
-        <p className={styles.meta}>{brief.message}</p>
+        <p className={styles.briefUnavailable}>{brief.message}</p>
       )}
     </section>
   );
@@ -66,7 +70,10 @@ function CommandCenterData({ block }) {
   const banner = data.widgets.find((w) => w.type === "QUALITY_BANNER");
   return (
     <div className={styles.page} data-bi-panel="command_center">
-      <p className={styles.meta}>Posição em {data.asOfDate.split("-").reverse().join("/")} · gerado em {formatDateTime(data.generatedAt)}</p>
+      <header className={styles.pageHead}>
+        <span className={styles.pageIcon} aria-hidden="true"><Icon name="panelLeft" size={16} /></span>
+        <p className={styles.meta}>Posição em {data.asOfDate.split("-").reverse().join("/")} · gerado em {formatDateTime(data.generatedAt)}</p>
+      </header>
       {data.brief ? <Brief brief={data.brief} /> : null}
       {banner ? <BiBanner widget={banner} /> : null}
       {data.hidden?.text ? <p className={styles.hidden} data-command-hidden-total>{data.hidden.text}</p> : null}

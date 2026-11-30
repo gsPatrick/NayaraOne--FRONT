@@ -4,35 +4,36 @@ import { useEffect, useRef, useState } from "react";
 import Input from "@/components/atoms/Input/Input";
 import Icon from "@/components/atoms/Icon/Icon";
 import ProtectedValue from "@/components/molecules/ProtectedValue/ProtectedValue";
-import { listPeople } from "@/lib/api/people";
+import { listPeoplePage } from "@/lib/api/people";
 import styles from "./PersonPicker.module.css";
 
 // Campo de busca de contatos já cadastrados — substitui o texto livre de nome do
 // proprietário/locatário por um vínculo real (personId) com o cadastro de Contatos.
 //
-// FIX (reportado pela cliente 18/09/2026, Radar não localizava contato existente): este
-// componente buscava contra `lib/mock/people` (uma lista estática de exemplo), nunca contra a
-// API real — nenhum contato cadastrado de verdade aparecia, o campo sempre caía no fallback de
-// "salvar apenas como texto". Corrigido: busca a lista real de pessoas uma vez (cache em
-// memória do componente) e filtra localmente por nome, já que a API hoje não expõe busca por
-// texto em /people — filtro client-side é o caminho correto sem exigir mudança de contrato da
-// API para este fix.
+// PERF (30/11/2026): antes este campo baixava TODA a base de pessoas (milhares, ~30s) e filtrava
+// no cliente, travando qualquer formulário que o usasse. Agora busca no servidor (type-ahead com
+// debounce), trazendo só os ~6 melhores resultados do termo digitado — /people?search=&limit=6.
 export default function PersonPicker({ id, value, personId, onSelect, placeholder = "Buscar contato pelo nome...", unlinkedHint }) {
   const [query, setQuery] = useState(value || "");
   const [open, setOpen] = useState(false);
-  const [people, setPeople] = useState([]);
+  const [matches, setMatches] = useState([]);
   const [loadError, setLoadError] = useState("");
   const wrapRef = useRef(null);
 
   useEffect(() => setQuery(value || ""), [value]);
 
+  // Busca no servidor com debounce: só dispara a partir de 2 caracteres.
   useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) { setMatches([]); return undefined; }
     let cancelled = false;
-    listPeople()
-      .then((res) => { if (!cancelled) setPeople(res || []); })
-      .catch((err) => { if (!cancelled) setLoadError(err.message || "Erro ao buscar contatos."); });
-    return () => { cancelled = true; };
-  }, []);
+    const t = setTimeout(() => {
+      listPeoplePage({ search: term, pageSize: 6 })
+        .then((res) => { if (!cancelled) { setMatches((res.items || []).filter((p) => p.status !== "MERGED")); setLoadError(""); } })
+        .catch((err) => { if (!cancelled) setLoadError(err.message || "Erro ao buscar contatos."); });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [query]);
 
   useEffect(() => {
     function onClickOutside(e) {
@@ -41,11 +42,6 @@ export default function PersonPicker({ id, value, personId, onSelect, placeholde
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
-
-  const matches =
-    query.trim().length > 0
-      ? people.filter((p) => p.status !== "MERGED" && (p.legalName || "").toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
-      : [];
 
   function pick(person) {
     setQuery(person.legalName);

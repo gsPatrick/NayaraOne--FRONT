@@ -2,17 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Input from "@/components/atoms/Input/Input";
-import Select from "@/components/atoms/Select/Select";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listSettings, updateSetting } from "@/lib/api/settings";
-import { toSettingValue, settingsByKey } from "./settingsFormat";
+import { toSettingValue, settingsByKey, integerRangeText } from "./settingsFormat";
 import styles from "./page.module.css";
 import { isMfaSettingError, isSettingForbidden, mfaSettingMessage } from "@/lib/settings/errorLabel";
 
@@ -22,6 +19,12 @@ const MFA_KEYS = {
 };
 
 const MFA_NUMERIC_FIELDS = new Set(["stepUpTtlMinutes"]);
+
+// Campos da aba, descritos para o SettingField (controle Apple-like por tipo): a janela MFA vira Stepper com faixa; a exigência vira Switch.
+const MFA_FIELDS = [
+  { key: "stepUpTtlMinutes", label: "Duração da janela MFA (minutos)", type: "integer", min: 1, max: 120, unit: "min" },
+  { key: "requiredForSensitiveRoles", label: "Exigir MFA para financeiro/jurídico/admin", type: "boolean" },
+];
 
 export default function SegurancaTab() {
   const [values, setValues] = useState({
@@ -110,26 +113,21 @@ export default function SegurancaTab() {
             </div>
           ) : null}
 
-          <FormField label="Duração da janela MFA (minutos)" htmlFor="mfa-ttl" helper="Entre 1 e 120 minutos.">
-            <Input
-              id="mfa-ttl"
-              type="number"
-              min="1"
-              max="120"
-              step="1"
-              placeholder="Ex.: 15"
-              value={values.stepUpTtlMinutes}
-              onChange={(e) => handleChange("stepUpTtlMinutes", e.target.value)}
-            />
-          </FormField>
-
-          <Checkbox
-            id="mfa-required-sensitive"
-            label="Exigir MFA para financeiro/jurídico/admin"
-            checked={values.requiredForSensitiveRoles}
-            onChange={(e) => handleChange("requiredForSensitiveRoles", e.target.checked)}
-            className="formGridFull"
-          />
+          <div className={styles.settingsList}>
+            {MFA_FIELDS.map((field) => {
+              const helper = field.type === "integer" ? integerRangeText(field) : "";
+              return (
+                <SettingField
+                  key={field.key}
+                  id={`mfa-${field.key}`}
+                  field={field}
+                  value={values[field.key]}
+                  helper={helper}
+                  onChange={(v) => handleChange(field.key, v)}
+                />
+              );
+            })}
+          </div>
         </div>
       </AsyncState>
     </Card>

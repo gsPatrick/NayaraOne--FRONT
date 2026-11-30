@@ -13,7 +13,8 @@ import PropertyCard from "@/components/molecules/PropertyCard/PropertyCard";
 import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import FabLink from "@/components/molecules/FabLink/FabLink";
 import { AVAILABILITY_STATUS_LABELS } from "@/lib/mock/properties";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesPage } from "@/lib/api/properties";
+import { listCondominiums } from "@/lib/api/condominios";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import styles from "./page.module.css";
 
@@ -23,48 +24,69 @@ export default function ImoveisPage() {
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("todos");
   const [statusFilter, setStatusFilter] = useState("todos");
+  const [condoFilter, setCondoFilter] = useState("todos");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
+  // PERF: busca e filtros agora rodam no servidor (paginação real). O termo de busca é "debounced"
+  // para não disparar uma requisição a cada tecla.
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedQuery(query.trim()); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [query]);
+
   useEffect(() => {
     setPage(1);
-  }, [pageSize]);
+  }, [pageSize, typeFilter, statusFilter, condoFilter]);
+
   // M9-D850: carregando, lista vazia, sem acesso (403), sem conexão e "tentar de novo" vêm do padrão único de estados.
-  const propertiesQuery = useAsyncState(() => listProperties(), { key: "imoveis" });
-  const properties = useMemo(() => propertiesQuery.data || [], [propertiesQuery.data]);
+  const propertiesQuery = useAsyncState(
+    () => listPropertiesPage({
+      page,
+      pageSize,
+      search: debouncedQuery,
+      propertyType: typeFilter,
+      availabilityStatus: statusFilter,
+      condominiumId: condoFilter,
+    }),
+    { key: "imoveis", deps: [page, pageSize, debouncedQuery, typeFilter, statusFilter, condoFilter] }
+  );
+  const pageData = propertiesQuery.data;
+  const pageItems = useMemo(() => pageData?.items || [], [pageData]);
+  const total = pageData?.total || 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  const filtered = useMemo(() => {
-    return properties.filter((p) => {
-      const matchesQuery = query.trim().length === 0 ||
-        `${p.name} ${p.neighborhood} ${p.city}`.toLowerCase().includes(query.trim().toLowerCase());
-      const matchesType = typeFilter === "todos" || p.type === typeFilter;
-      const matchesStatus = statusFilter === "todos" || p.availabilityStatus === statusFilter;
-      return matchesQuery && matchesType && matchesStatus;
-    });
-  }, [properties, query, typeFilter, statusFilter]);
+  const condosQuery = useAsyncState(() => listCondominiums(), { key: "imoveis-condos" });
+  const condos = useMemo(() => condosQuery.data || [], [condosQuery.data]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const hasFilters = debouncedQuery.length > 0 || typeFilter !== "todos" || statusFilter !== "todos" || condoFilter !== "todos";
 
   return (
     <AppShell title="Imóveis">
       <div className={styles.toolbar}>
         <SearchInput
-          placeholder="Buscar por nome, bairro ou cidade..."
+          placeholder="Buscar por nome ou cidade..."
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+          onChange={(e) => setQuery(e.target.value)}
         />
-        <Select className={styles.filter} value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>
+        <Select className={styles.filter} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
           <option value="todos">Todos os tipos</option>
           <option value="Residencial">Residencial</option>
           <option value="Comercial">Comercial</option>
           <option value="Terreno">Terreno</option>
           <option value="Rural">Rural</option>
         </Select>
-        <Select className={styles.filter} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+        <Select className={styles.filter} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="todos">Todos os status</option>
           {Object.entries(AVAILABILITY_STATUS_LABELS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
+          ))}
+        </Select>
+        <Select className={styles.filter} value={condoFilter} onChange={(e) => setCondoFilter(e.target.value)}>
+          <option value="todos">Todos os condomínios</option>
+          {condos.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </Select>
         <Button href="/painel/imoveis/novo" className={styles.createBtn}>
@@ -81,7 +103,11 @@ export default function ImoveisPage() {
       >
         {() => (pageItems.length === 0 ? (
           <div className={styles.empty}>
-            <EmptyState icon="building" title="Nenhum imóvel encontrado" description="Ajuste os filtros ou o termo de busca para ver outros resultados." />
+            <EmptyState
+              icon="building"
+              title={hasFilters ? "Nenhum imóvel encontrado" : "Nenhum imóvel cadastrado"}
+              description={hasFilters ? "Ajuste os filtros ou o termo de busca para ver outros resultados." : "Cadastre o primeiro imóvel para começar."}
+            />
           </div>
         ) : (
           <div className={styles.grid}>

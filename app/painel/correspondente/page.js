@@ -16,7 +16,7 @@ import FormField from "@/components/molecules/FormField/FormField";
 import Input from "@/components/atoms/Input/Input";
 import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { listFinancingCases, createFinancingCase, getNayStalledCases, listPendingDuplicates, getCorrespondentParameters } from "@/lib/api/correspondent";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { listOpportunities, stageLabelPt } from "@/lib/api/crm";
 import { formatDateTime } from "@/lib/format";
 import { hasPermission } from "@/lib/rbac/permissions";
@@ -63,7 +63,7 @@ export default function CorrespondentePage() {
     const warnings = [];
     const [c, p, o, par, st, du] = await Promise.allSettled([
       listFinancingCases(),
-      listProperties(),
+      listPropertiesLean(),
       listOpportunities(),
       getCorrespondentParameters(),
       getNayStalledCases(),

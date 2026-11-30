@@ -16,7 +16,8 @@ import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
 import Select from "@/components/atoms/Select/Select";
 import FileDropInput from "@/components/molecules/FileDropInput/FileDropInput";
 import { listDailyReports, createDailyReport, updateDailyReport, listDailyWorkers, listDailyMaterials, getDailyReportHistory } from "@/lib/api/construction";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { uploadFile } from "@/lib/api/legal";
 import { formatDate, isDateInputInvalid, DATE_INPUT_ERROR_MESSAGE, toNumber } from "@/lib/format";
 import { WEATHER_OPTIONS } from "../_components/obraShared";
@@ -37,7 +38,6 @@ const OFFLINE_QUEUE_NAME = "construction.daily-reports";
 
 export default function DiarioObraPage({ params }) {
   const [project, setProject] = useState(null);
-  const [people, setPeople] = useState([]);
   // FIX (auditoria pós-merge Marco 6, 30/09/2026): histórico de RDO ficava truncado a 5 itens
   // sem nenhuma forma de ver o restante. Mantém a lista completa em `allReports` e um toggle
   // `reportsShowAll` para exibir os 5 mais recentes por padrão, com opção de ver todos.
@@ -85,10 +85,12 @@ export default function DiarioObraPage({ params }) {
   // Os dados vão para o estado local, que as ações da tela continuam atualizando.
   const pageQuery = useAsyncState(
     async () => {
-      const [project, people] = await Promise.all([getProjectOrNull(params.id), listPeople().catch(lookupFallback("as pessoas"))]);
+      // PERF: a equipe do dia agora usa o PersonPicker (busca no servidor), então não baixamos
+      // mais toda a base de pessoas (~30s) na abertura do diário.
+      const project = await getProjectOrNull(params.id);
       if (!project) return { notFound: true };
       const reports = await listDailyReports(project.id);
-      return { project, people: people || [], reports: reports || [] };
+      return { project, reports: reports || [] };
     },
     { key: `obra-diario-${params.id}`, deps: [params.id], isEmpty: () => false }
   );
@@ -97,7 +99,6 @@ export default function DiarioObraPage({ params }) {
     const d = pageQuery.data;
     if (!d || d.notFound) return;
     setProject(d.project);
-    setPeople(d.people);
     setAllReports(d.reports);
   }, [pageQuery.data]);
 
@@ -143,7 +144,7 @@ export default function DiarioObraPage({ params }) {
   }
 
   function addRdoWorker() {
-    setRdoWorkers((prev) => [...prev, { personId: "", role: "", documentFileIds: [] }]);
+    setRdoWorkers((prev) => [...prev, { personId: "", personName: "", role: "", documentFileIds: [] }]);
   }
   function updateRdoWorker(index, field, value) {
     setRdoWorkers((prev) => prev.map((w, i) => (i === index ? { ...w, [field]: value } : w)));
@@ -235,9 +236,13 @@ export default function DiarioObraPage({ params }) {
     setRdoMaterials([]);
     setRdoOpen(true);
     listDailyWorkers(report.id)
-      .then((workers) => {
+      .then(async (workers) => {
+        const list = workers || [];
+        // PERF: resolve só os nomes das pessoas já vinculadas a este RDO (para o PersonPicker exibir),
+        // sem baixar a base inteira.
+        const names = await getPeopleNames(list.map((w) => w.personId)).catch(() => ({}));
         setRdoWorkers(
-          (workers || []).map((w) => ({ personId: w.personId, role: w.role || "", documentFileIds: Array.isArray(w.documentFileIds) ? w.documentFileIds : [] }))
+          list.map((w) => ({ personId: w.personId, personName: names[w.personId] || "", role: w.role || "", documentFileIds: Array.isArray(w.documentFileIds) ? w.documentFileIds : [] }))
         );
       })
       .catch(() => {});
@@ -262,7 +267,9 @@ export default function DiarioObraPage({ params }) {
         occurrences: rdoForm.occurrences.trim() || undefined,
         servicesPerformed: rdoForm.servicesPerformed.trim() || undefined,
         evidenceFileIds: rdoEvidenceFileIds,
-        workers: rdoWorkers.filter((w) => w.personId),
+        workers: rdoWorkers
+          .filter((w) => w.personId)
+          .map((w) => ({ personId: w.personId, role: w.role, documentFileIds: w.documentFileIds })),
         materials: rdoMaterials
           .filter((m) => m.materialDescription && m.quantity !== "" && m.unit)
           .map((m) => ({ ...m, quantity: toNumber(m.quantity) })),
@@ -468,16 +475,17 @@ export default function DiarioObraPage({ params }) {
               <div className={styles.rowList}>
                 {rdoWorkers.map((w, i) => (
                   <div key={i} className={styles.rowStatic} style={{ flexWrap: "wrap", gap: "var(--space-2)" }}>
-                    <Select
-                      value={w.personId}
-                      onChange={(e) => updateRdoWorker(i, "personId", e.target.value)}
-                      aria-label={`Pessoa do trabalhador ${i + 1}`}
-                    >
-                      <option value="">Selecione a pessoa...</option>
-                      {people.map((p) => (
-                        <option key={p.id} value={p.id}>{p.legalName}</option>
-                      ))}
-                    </Select>
+                    <div style={{ minWidth: "220px", flex: 1 }}>
+                      <PersonPicker
+                        id={`m-rdo-worker-person-${i}`}
+                        value={w.personName}
+                        personId={w.personId}
+                        placeholder="Buscar pessoa pelo nome..."
+                        onSelect={({ name, personId }) =>
+                          setRdoWorkers((prev) => prev.map((row, idx) => (idx === i ? { ...row, personName: name, personId: personId || "" } : row)))
+                        }
+                      />
+                    </div>
                     <Input
                       value={w.role}
                       onChange={(e) => updateRdoWorker(i, "role", e.target.value)}

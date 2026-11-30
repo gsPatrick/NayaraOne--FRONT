@@ -60,7 +60,7 @@ export default function CompleteGuaranteeCard({ guarantee, support, onSaved }) {
             form={form}
             onChange={setForm}
             current={guarantee}
-            support={{ people: support.people, depositEntries: depositOriginCandidates(support.entries, guarantee.contractId), otherFlows: support.otherFlows }}
+            support={{ depositEntries: depositOriginCandidates(support.entries, guarantee.contractId), otherFlows: support.otherFlows }}
           />
           {problem ? <Alert tone="danger">{problem}</Alert> : null}
           <Alert tone={stillMissing.length ? "warning" : "success"}>

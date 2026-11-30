@@ -18,8 +18,8 @@ import RowActions from "@/components/molecules/RowActions/RowActions";
 import Modal from "@/components/organisms/Modal/Modal";
 import { MAINTENANCE_STATUS_LABELS, MAINTENANCE_STATUS_TONE } from "@/lib/mock/construction";
 import { listMaintenanceCases, removeMaintenanceCase, listProjects } from "@/lib/api/construction";
-import { listProperties } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
+import { getPeopleNames } from "@/lib/api/people";
 import { apiFetch } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import styles from "./page.module.css";
@@ -45,12 +45,15 @@ export default function PosObraListaPage() {
   // Imóveis só dão o nome do imóvel: sem properties:read a falha é registrada (lookupFallback) e o resto carrega.
   const listQuery = useAsyncState(
     async () => {
-      const [cases, properties, projects, people, users] = await Promise.all([listMaintenanceCases(), listProperties().catch(lookupFallback("os imóveis")), listProjects(), listPeople(), apiFetch("/users")]);
-      return { cases: cases || [], properties: properties || [], projects: projects || [], people: people || [], users: users || [] };
+      const [casesRes, properties, projects, users] = await Promise.all([listMaintenanceCases(), listPropertiesLean().catch(lookupFallback("os imóveis")), listProjects(), apiFetch("/users")]);
+      const cases = casesRes || [];
+      // PERF: em vez de baixar toda a base de pessoas (~30s), resolvemos só o mapa id→nome de quem abriu os chamados.
+      const peopleNames = await getPeopleNames(cases.map((c) => c.openedByPersonId)).catch(() => ({}));
+      return { cases, properties: properties || [], projects: projects || [], peopleNames, users: users || [] };
     },
     { key: "obras-pos-obra", isEmpty: (d) => !d || d.cases.length === 0 }
   );
-  const { cases = [], properties = [], projects = [], people = [], users = [] } = listQuery.data || {};
+  const { cases = [], properties = [], projects = [], peopleNames = {}, users = [] } = listQuery.data || {};
   const loading = listQuery.status === "LOADING";
 
   async function handleDelete() {
@@ -72,9 +75,6 @@ export default function PosObraListaPage() {
   }
   function projectOf(id) {
     return id ? projects.find((p) => p.id === id) || null : null;
-  }
-  function personOf(id) {
-    return id ? people.find((p) => p.id === id) || null : null;
   }
   function userOf(id) {
     return id ? users.find((u) => u.id === id) || null : null;
@@ -125,7 +125,7 @@ export default function PosObraListaPage() {
       key: "openedBy",
       label: "Aberto por",
       width: "11%",
-      render: (row) => (row.openedByPersonId ? personOf(row.openedByPersonId)?.legalName || "Sem pessoa vinculada" : "Equipe interna"),
+      render: (row) => (row.openedByPersonId ? peopleNames[row.openedByPersonId] || "Sem pessoa vinculada" : "Equipe interna"),
     },
     {
       key: "responsible",

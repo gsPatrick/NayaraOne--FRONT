@@ -15,8 +15,8 @@ import Modal from "@/components/organisms/Modal/Modal";
 import StickyActionBar from "@/components/organisms/StickyActionBar/StickyActionBar";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listOpportunities } from "@/lib/api/crm";
-import { listProperties } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
+import { getPeopleNames } from "@/lib/api/people";
 import { listOpportunityCarts, createCart, updateCartItems, generateCartShareLink } from "@/lib/api/carts";
 import { selectionError } from "@/lib/crm/carts";
 import { dateOnlyInputToIso, isDateInputInvalid, DATE_INPUT_ERROR_MESSAGE } from "@/lib/format";
@@ -38,8 +38,10 @@ export default function CarrinhosPage() {
   const [carts, setCarts] = useState([]);
 
   const base = useAsyncState(async () => {
-    const [opportunities, properties, people] = await Promise.all([listOpportunities(), listProperties(), listPeople()]);
-    return { opportunities, properties, people: people || [] };
+    const [opportunities, properties] = await Promise.all([listOpportunities(), listPropertiesLean()]);
+    // PERF: resolve só os nomes das pessoas citadas nas oportunidades (mapa id→nome), em vez de baixar a base inteira (~30s).
+    const peopleNames = await getPeopleNames((opportunities || []).map((o) => o.personId)).catch(() => ({}));
+    return { opportunities, properties, peopleNames: peopleNames || {} };
   }, { key: "crm:carrinhos:base", isEmpty: () => false });
 
   // Atalho da oportunidade (?oportunidade=<id>) para abrir já filtrado.
@@ -55,8 +57,8 @@ export default function CarrinhosPage() {
   }, { deps: [opportunityId], enabled: Boolean(opportunityId), isEmpty: (d) => !d || d.length === 0 });
 
   const label = useMemo(() => {
-    const people = base.data?.people || [];
-    return (o) => `${people.find((p) => p.id === o.personId)?.legalName || "Cliente sem nome"} · ${o.nextAction || "sem próxima ação"}`;
+    const peopleNames = base.data?.peopleNames || {};
+    return (o) => `${peopleNames[o.personId] || "Cliente sem nome"} · ${o.nextAction || "sem próxima ação"}`;
   }, [base.data]);
 
   async function run(fn, fallback) {

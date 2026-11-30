@@ -1,7 +1,7 @@
 // Leitura da visão geral da obra (M9-D850): devolve tudo que a tela precisa numa chamada só, para o useAsyncState.
 // Falha de qualquer leitura obrigatória sobe como erro (a tela mostra 403, offline ou "tentar de novo"); só o centro de custo é opcional.
 import { getProject, listProjectStages, listDailyReports, listBudgetLines, listBudgets, listChangeOrders } from "@/lib/api/construction";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { listCostCenters } from "@/lib/api/finance";
 import { apiFetch } from "@/lib/api/client";
 import { lookupFallback } from "@/lib/asyncState/lookup";
@@ -13,7 +13,7 @@ export async function loadObraDetail(id) {
       if (err?.status === 404) return null;
       throw err;
     }),
-    listProperties(),
+    listPropertiesLean(),
     apiFetch("/users?status=ACTIVE"),
     // Centro de custo é opcional: sem finance:read a falha é registrada (aviso no topo) e a página abre.
     listCostCenters().catch(lookupFallback("os centros de custo")),

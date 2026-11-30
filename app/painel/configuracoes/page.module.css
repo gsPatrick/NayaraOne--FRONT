@@ -203,3 +203,50 @@
   background: rgba(140, 127, 104, 0.14);
   color: var(--color-ink-muted);
 }
+
+/* Campo de configuração (controles Apple-like: Switch/Stepper/Segmented via SettingField) */
+.fieldRow { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; }
+.fieldError { margin: 0; font-size: var(--text-caption, 0.8125rem); color: var(--color-danger); }
+.textInput {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-control-border, var(--color-border));
+  border-radius: var(--radius-md, 12px);
+  background: var(--color-canvas-raised, #fff);
+  color: var(--color-ink);
+  font-size: var(--text-body-sm);
+}
+.textInput:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring, var(--color-brand)); outline-offset: 1px; }
+
+/* Lista de configurações estilo iOS (coluna única, linhas limpas via SettingField) */
+.settingsList {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-canvas-raised, #fff);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 16px);
+  padding: 4px 16px;
+  margin-top: var(--space-3, 12px);
+}
+
+/* Multi-seleção (checkbox por opção) em card limpo com grade espaçada — evita checkboxes colados. */
+.optionFieldset {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 16px);
+  padding: var(--space-4, 16px) var(--space-5, 20px) var(--space-5, 20px);
+  margin-top: var(--space-3, 12px);
+  background: var(--color-canvas-raised, #fff);
+}
+.optionLegend {
+  padding: 0 6px;
+  margin-left: -6px;
+  font-size: var(--text-body-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px 20px;
+  margin-top: var(--space-3, 12px);
+}

@@ -18,9 +18,8 @@ import {
   ENTRY_STATUS_LABELS,
   RISK_LEVEL_LABELS,
   RISK_LEVEL_TONE,
-  isEntryOverdue,
 } from "@/lib/mock/finance";
-import { listFinancialEntries, listBankAccounts, listApprovalRequests, listCommissions, listOwnerRepasses } from "@/lib/api/finance";
+import { getFinancialEntriesSummary, listFinancialEntriesPage, listBankAccounts, listApprovalRequests, listCommissions, listOwnerRepasses } from "@/lib/api/finance";
 import { apiFetch } from "@/lib/api/client";
 import { formatBRL, formatBRLCompact, formatDate, humanizeText } from "@/lib/format";
 import { buildMonthlyChartData } from "@/lib/monthlyChartData";
@@ -30,23 +29,27 @@ import styles from "./page.module.css";
 export default function FinanceiroPage() {
   // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único de estados.
   const overviewQuery = useAsyncState(async () => {
-    const [e, ba, ar, com, rep, us] = await Promise.all([
-      listFinancialEntries(),
+    // PERF: agregados (cartões e gráficos) vêm do /summary; as contas vencidas vêm limitadas.
+    // Nunca se baixa os ~20 mil lançamentos para o painel.
+    const [summary, overdue, ba, ar, com, rep, us] = await Promise.all([
+      getFinancialEntriesSummary(),
+      listFinancialEntriesPage({ overdue: true, pageSize: 8, page: 1 }),
       listBankAccounts(),
       listApprovalRequests(),
       listCommissions(),
       listOwnerRepasses(),
       apiFetch("/users"),
     ]);
-    return { entries: e || [], bankAccounts: ba || [], approvalRequests: ar || [], commissions: com || [], repasses: rep || [], users: us || [] };
+    return { summary, overdue: overdue.items || [], bankAccounts: ba || [], approvalRequests: ar || [], commissions: com || [], repasses: rep || [], users: us || [] };
   }, { key: "financeiro", isEmpty: () => false });
   const overview = overviewQuery.data;
-  const entries = useMemo(() => overview?.entries || [], [overview]);
+  const summary = overview?.summary || { totalPayable: 0, totalReceivable: 0, overdueCount: 0, settledCount: 0, byStatus: [], byCostCenter: [], byNature: [], byBankAccount: [], byMonth: [] };
   const bankAccounts = useMemo(() => overview?.bankAccounts || [], [overview]);
   const approvalRequests = useMemo(() => overview?.approvalRequests || [], [overview]);
   const commissions = useMemo(() => overview?.commissions || [], [overview]);
   const repasses = useMemo(() => overview?.repasses || [], [overview]);
   const users = useMemo(() => overview?.users || [], [overview]);
+  const overdueEntries = useMemo(() => overview?.overdue || [], [overview]);
 
   function userName(id) {
     return users.find((u) => u.id === id)?.name || "Usuário não identificado";
@@ -56,42 +59,35 @@ export default function FinanceiroPage() {
     return bankAccounts.find((a) => a.id === id) || null;
   }
 
-  const pendingPayables = useMemo(() => entries.filter((e) => e.nature === "PAYABLE" && e.status === "PENDING"), [entries]);
-  const pendingReceivables = useMemo(() => entries.filter((e) => e.nature === "RECEIVABLE" && e.status === "PENDING"), [entries]);
-  const overdueEntries = useMemo(() => entries.filter(isEntryOverdue), [entries]);
   const pendingApprovals = useMemo(() => approvalRequests.filter((r) => r.status === "PENDING"), [approvalRequests]);
-  const totalPayable = pendingPayables.reduce((s, e) => s + Number(e.amount), 0);
-  const totalReceivable = pendingReceivables.reduce((s, e) => s + Number(e.amount), 0);
+  // PERF: agregados do /summary (somados no banco), não da lista carregada.
+  const totalPayable = summary.totalPayable;
+  const totalReceivable = summary.totalReceivable;
+  const overdueCount = summary.overdueCount;
+  const settledCount = summary.settledCount;
 
-  const byNature = useMemo(() => {
-    const counts = {};
-    entries.forEach((e) => { counts[e.nature] = (counts[e.nature] || 0) + Number(e.amount); });
-    return Object.entries(counts).map(([nature, value]) => ({ label: ENTRY_NATURE_LABELS[nature] || nature, value, displayValue: formatBRLCompact(value), title: formatBRL(value) }));
-  }, [entries]);
+  const byNature = useMemo(() => (summary.byNature || []).map(({ nature, value }) => ({
+    label: ENTRY_NATURE_LABELS[nature] || nature, value, displayValue: formatBRLCompact(value), title: formatBRL(value),
+  })), [summary.byNature]);
 
-  const byStatus = useMemo(() => {
-    const counts = {};
-    entries.forEach((e) => { counts[e.status] = (counts[e.status] || 0) + Number(e.amount); });
-    return Object.entries(counts).map(([status, value]) => ({ label: ENTRY_STATUS_LABELS[status] || status, value, displayValue: formatBRLCompact(value), title: formatBRL(value) }));
-  }, [entries]);
+  const byStatus = useMemo(() => (summary.byStatus || []).map(({ status, value }) => ({
+    label: ENTRY_STATUS_LABELS[status] || status, value, displayValue: formatBRLCompact(value), title: formatBRL(value),
+  })), [summary.byStatus]);
 
-  const byBankAccount = useMemo(() => {
-    const counts = {};
-    entries.forEach((e) => { counts[e.bankAccountId] = (counts[e.bankAccountId] || 0) + Number(e.amount); });
-    return Object.entries(counts).map(([id, value]) => ({ label: bankAccountLabel(bankAccountOf(id)), value, displayValue: formatBRLCompact(value), title: formatBRL(value) }));
-  }, [entries, bankAccounts]);
+  const byBankAccount = useMemo(() => (summary.byBankAccount || []).map(({ bankAccountId, value }) => ({
+    label: bankAccountLabel(bankAccountOf(bankAccountId)), value, displayValue: formatBRLCompact(value), title: formatBRL(value),
+  })), [summary.byBankAccount, bankAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Reusa o janelamento de 12 meses: cada balde do servidor (ym = 'YYYY-MM') vira um "registro".
   const byMonth = useMemo(
     () =>
-      buildMonthlyChartData(entries, {
-        getDate: (e) => e.settledAt || e.dueAt,
-        getValue: (e) => Number(e.amount),
+      buildMonthlyChartData((summary.byMonth || []).map((b) => ({ date: `${b.ym}-01T00:00:00`, value: b.value })), {
+        getDate: (r) => r.date,
+        getValue: (r) => Number(r.value),
         formatValue: formatBRL,
       }),
-    [entries]
+    [summary.byMonth]
   );
-
-  const settledCount = entries.filter((e) => e.status === "SETTLED").length;
   const totalCommissions = commissions.reduce((s, c) => s + Number(c.totalAmount), 0);
   const totalRepasses = repasses.reduce((s, r) => s + Number(r.netAmount), 0);
 
@@ -102,7 +98,7 @@ export default function FinanceiroPage() {
           <div className={styles.grid}>
             <StatTile label="A pagar (pendente)" value={formatBRL(totalPayable)} tone="warning" icon="document" />
             <StatTile label="A receber (pendente)" value={formatBRL(totalReceivable)} tone="info" icon="money" />
-            <StatTile label="Contas vencidas" value={overdueEntries.length} tone={overdueEntries.length > 0 ? "danger" : "success"} icon="calendar" />
+            <StatTile label="Contas vencidas" value={overdueCount} tone={overdueCount > 0 ? "danger" : "success"} icon="calendar" />
             <StatTile label="Aprovações pendentes" value={pendingApprovals.length} tone={pendingApprovals.length > 0 ? "warning" : "success"} icon="shield" />
             <StatTile label="Lançamentos liquidados" value={settledCount} tone="success" icon="check" />
             <StatTile label="Contas bancárias" value={bankAccounts.length} tone="neutral" icon="money" />

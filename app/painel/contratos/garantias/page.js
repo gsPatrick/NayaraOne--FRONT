@@ -18,7 +18,7 @@ import RowActions from "@/components/molecules/RowActions/RowActions";
 import Modal from "@/components/organisms/Modal/Modal";
 import Pagination from "@/components/molecules/Pagination/Pagination";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { listContracts, listGuarantees, deleteGuarantee } from "@/lib/api/legal";
 import {
   GUARANTEE_TYPES,
@@ -47,20 +47,19 @@ export default function GarantiasPage() {
 
   // M9-D940: carregando, vazio, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   const listQuery = useAsyncState(async () => {
-    const [guaranteesRes, contractsRes, peopleRes] = await Promise.all([listGuarantees(), listContracts(), listPeople()]);
-    return { guarantees: guaranteesRes || [], contracts: contractsRes || [], people: peopleRes || [] };
+    const [guaranteesRes, contractsRes] = await Promise.all([listGuarantees(), listContracts()]);
+    const guarantees = guaranteesRes || [];
+    // PERF: em vez de baixar toda a base de pessoas (~30s), resolvemos só o mapa id→nome dos fiadores citados.
+    const peopleNames = await getPeopleNames(guarantees.map((g) => g.guarantorPersonId)).catch(() => ({}));
+    return { guarantees, contracts: contractsRes || [], peopleNames };
   }, { key: "contratos-garantias", isEmpty: (d) => !d || d.guarantees.length === 0 });
   const loaded = listQuery.data;
   const guarantees = useMemo(() => loaded?.guarantees || [], [loaded]);
   const contracts = useMemo(() => loaded?.contracts || [], [loaded]);
-  const people = useMemo(() => loaded?.people || [], [loaded]);
+  const peopleNames = useMemo(() => loaded?.peopleNames || {}, [loaded]);
 
   function contractOf(id) {
     return contracts.find((c) => c.id === id) || null;
-  }
-
-  function personOf(id) {
-    return people.find((p) => p.id === id) || null;
   }
 
   const filtered = useMemo(() => {
@@ -125,7 +124,7 @@ export default function GarantiasPage() {
           <div className={styles.cardsGrid}>
             {pageItems.map((g) => {
               const contract = contractOf(g.contractId);
-              const guarantor = g.guarantorPersonId ? personOf(g.guarantorPersonId) : null;
+              const guarantorName = g.guarantorPersonId ? peopleNames[g.guarantorPersonId] : null;
               return (
                 <div key={g.id} className={styles.guaranteeCard}>
                   <div className={styles.guaranteeHead}>
@@ -137,8 +136,8 @@ export default function GarantiasPage() {
                     <Badge tone={GUARANTEE_STATUS_TONE[g.status] || "neutral"}>{GUARANTEE_STATUS_LABELS[g.status] || "Situação desconhecida"}</Badge>
                   </div>
                   <div className={styles.guaranteeMeta}>
-                    {guarantor ? (
-                      <div className={styles.guaranteeMetaRow}><span>Fiador</span><strong>{guarantor.legalName}</strong></div>
+                    {guarantorName ? (
+                      <div className={styles.guaranteeMetaRow}><span>Fiador</span><strong>{guarantorName}</strong></div>
                     ) : null}
                     {g.replacedByGuaranteeId ? (
                       <div className={styles.guaranteeMetaRow}><span>Histórico</span><strong>Substituída por outra garantia</strong></div>

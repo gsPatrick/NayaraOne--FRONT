@@ -13,7 +13,7 @@ import StickyActionBar from "@/components/organisms/StickyActionBar/StickyAction
 import { SkeletonCardGrid } from "@/components/molecules/SkeletonPatterns/SkeletonPatterns";
 import { PROJECT_STATUS_LABELS, PROJECT_STATUS_TONE, PROJECT_TERMINAL_STATUSES, MAINTENANCE_STATUS_LABELS, MAINTENANCE_STATUS_TONE } from "@/lib/mock/construction";
 import { listProjects, listMaintenanceCases } from "@/lib/api/construction";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { apiFetch } from "@/lib/api/client";
 import { formatDate, formatBRL, isOverdue } from "@/lib/format";
 import styles from "./page.module.css";
@@ -27,7 +27,7 @@ export default function ObrasHubPage() {
   // O hub nunca é "vazio": sem obras ele ainda mostra os chamados e os atalhos (os vazios de cada cartão são tratados nele).
   const hubQuery = useAsyncState(
     async () => {
-      const [projects, maintenanceCases, properties, users] = await Promise.all([listProjects(), listMaintenanceCases(), listProperties().catch(lookupFallback("os imóveis")), apiFetch("/users")]);
+      const [projects, maintenanceCases, properties, users] = await Promise.all([listProjects(), listMaintenanceCases(), listPropertiesLean().catch(lookupFallback("os imóveis")), apiFetch("/users")]);
       return { projects: projects || [], maintenanceCases: maintenanceCases || [], properties: properties || [], users: users || [] };
     },
     { key: "obras-hub", isEmpty: () => false }

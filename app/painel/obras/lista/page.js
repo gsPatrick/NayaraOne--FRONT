@@ -18,7 +18,7 @@ import RowActions from "@/components/molecules/RowActions/RowActions";
 import Modal from "@/components/organisms/Modal/Modal";
 import { PROJECT_STATUS_LABELS, PROJECT_STATUS_TONE, PROJECT_TERMINAL_STATUSES } from "@/lib/mock/construction";
 import { listProjects, removeProject } from "@/lib/api/construction";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { apiFetch } from "@/lib/api/client";
 import { formatBRL, formatDate, isOverdue } from "@/lib/format";
 import styles from "./page.module.css";
@@ -44,7 +44,7 @@ export default function ObrasListaPage() {
   // Imóveis só dão o nome do imóvel: sem properties:read a falha é registrada (lookupFallback) e o resto carrega.
   const listQuery = useAsyncState(
     async () => {
-      const [projects, properties, users] = await Promise.all([listProjects(), listProperties().catch(lookupFallback("os imóveis")), apiFetch("/users")]);
+      const [projects, properties, users] = await Promise.all([listProjects(), listPropertiesLean().catch(lookupFallback("os imóveis")), apiFetch("/users")]);
       return { projects: projects || [], properties: properties || [], users: users || [] };
     },
     { key: "obras-lista", isEmpty: (d) => !d || d.projects.length === 0 }

@@ -9,6 +9,7 @@ import styles from "./page.module.css";
 // resto do sistema (verde=concluído, âmbar=em homologação, neutro=planejado).
 const ACCENT_BY_STATUS = {
   [ROADMAP_STATUS.CONCLUIDO]: { accent: "var(--color-success)", soft: "var(--color-success-soft)" },
+  [ROADMAP_STATUS.EM_ANDAMENTO]: { accent: "var(--color-warning)", soft: "var(--color-warning-soft)" },
   [ROADMAP_STATUS.HOMOLOGACAO]: { accent: "var(--color-warning)", soft: "var(--color-warning-soft)" },
   [ROADMAP_STATUS.PLANEJADO]: { accent: "var(--color-ink-muted)", soft: "var(--color-canvas-sunken)" },
 };

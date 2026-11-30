@@ -23,8 +23,11 @@ const GRADIENTS = [
 
 export default function PropertyCard({ property, onClick }) {
   const baseHash = Math.abs(hashCode(property.id));
-  const photoCount = 2 + (baseHash % 4);
+  // Fotos REAIS do imóvel (vindas da migração/cadastro); antes era um placeholder fictício.
+  const photos = (property.media || []).filter((m) => m.type !== "video" && /^https?:\/\//.test(m.storageKey || ""));
+  const photoCount = photos.length;
   const [photoIndex, setPhotoIndex] = useState(0);
+  const safePhotoIndex = photoCount ? photoIndex % photoCount : 0;
   const gradient = GRADIENTS[(baseHash + photoIndex) % GRADIENTS.length];
   const offer = property.activeOffer;
   const historyCount = property.priceHistory?.length || 0;
@@ -55,7 +58,11 @@ export default function PropertyCard({ property, onClick }) {
       onKeyDown={handleKeyDown}
     >
       <div className={styles.media} style={{ background: gradient }}>
-        <Icon name="building" size={22} className={styles.mediaIcon} />
+        {photoCount > 0 ? (
+          <img src={photos[safePhotoIndex].storageKey} alt="" loading="lazy" className={styles.mediaImg} />
+        ) : (
+          <Icon name="building" size={22} className={styles.mediaIcon} />
+        )}
 
         {photoCount > 1 ? (
           <>

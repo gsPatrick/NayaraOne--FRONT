@@ -12,7 +12,7 @@ import Alert from "@/components/molecules/Alert/Alert";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { UI_STATE } from "@/lib/asyncState/states";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { listContracts, createInspectionWithItems } from "@/lib/api/legal";
 import { INSPECTION_TYPES, INSPECTION_TYPE_LABELS } from "@/lib/labels/juridico";
 import { legalErrorMessage } from "@/lib/legal/legalErrors";
@@ -56,7 +56,7 @@ export default function NovaVistoriaPage() {
 
   // M9-D940: carregando, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   const loadQuery = useAsyncState(() => {
-    return Promise.all([listProperties(), listContracts()])
+    return Promise.all([listPropertiesLean(), listContracts()])
       .then(([propertiesRes, contractsRes]) => {
         setProperties(propertiesRes || []);
         setContracts(contractsRes || []);

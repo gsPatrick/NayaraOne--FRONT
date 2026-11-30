@@ -29,7 +29,8 @@ import {
   isEntryOverdue,
 } from "@/lib/mock/finance";
 import {
-  listFinancialEntries,
+  listFinancialEntriesPage,
+  getFinancialEntriesSummary,
   listBankAccounts,
   listCostCenters,
   listResultCenters,
@@ -40,7 +41,7 @@ import FormField from "@/components/molecules/FormField/FormField";
 import Input from "@/components/atoms/Input/Input";
 import ExportRequestModal from "@/components/organisms/ExportRequestModal/ExportRequestModal";
 import { exportDoneNotice } from "@/lib/api/dlpExports";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { bankAccountLabel } from "@/lib/finance/labels";
 import { formatBRL, formatBRLCompact, formatDate, humanizeText } from "@/lib/format";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
@@ -50,30 +51,60 @@ import styles from "./page.module.css";
 
 export default function LancamentosPage() {
   const router = useRouter();
-  // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único de estados.
-  const entriesQuery = useAsyncState(async () => {
-    const [e, ba, cc, rc, pp] = await Promise.all([ // só os lançamentos são carga principal (F13); conta, centro e pessoa são apoio e avisam o motivo se negados
-      listFinancialEntries(), listBankAccounts().catch(lookupFallback("as contas bancárias")),
-      listCostCenters().catch(lookupFallback("os centros de custo")), listResultCenters().catch(lookupFallback("os centros de resultado")),
-      listPeople().catch(lookupFallback("as pessoas")),
-    ]);
-    return { entries: e || [], bankAccounts: ba || [], costCenters: cc || [], resultCenters: rc || [], people: pp || [] };
-  }, { key: "lancamentos", isEmpty: () => false });
-  const entries = useMemo(() => entriesQuery.data?.entries || [], [entriesQuery.data]);
-  const bankAccounts = useMemo(() => entriesQuery.data?.bankAccounts || [], [entriesQuery.data]);
-  const costCenters = useMemo(() => entriesQuery.data?.costCenters || [], [entriesQuery.data]);
-  const resultCenters = useMemo(() => entriesQuery.data?.resultCenters || [], [entriesQuery.data]);
-  const people = useMemo(() => entriesQuery.data?.people || [], [entriesQuery.data]);
   const [actionError, setActionError] = useState("");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [natureFilter, setNatureFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
+  // PERF: busca no servidor com debounce — não refaz a consulta a cada tecla.
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedQuery(query.trim()); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [query]);
   useEffect(() => {
     setPage(1);
   }, [pageSize]);
+
+  // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único de estados.
+  // PERF: a carga principal é só apoio (contas, centros) + agregados. Os lançamentos vêm paginados
+  // do servidor (pageQuery) e os agregados do /summary — nunca os ~20 mil de uma vez.
+  const supportQuery = useAsyncState(async () => {
+    const [ba, cc, rc] = await Promise.all([
+      listBankAccounts().catch(lookupFallback("as contas bancárias")),
+      listCostCenters().catch(lookupFallback("os centros de custo")),
+      listResultCenters().catch(lookupFallback("os centros de resultado")),
+    ]);
+    // Nomes só dos donos das contas bancárias (poucos), não a base de pessoas inteira. É apoio:
+    // se as pessoas forem negadas/falharem, a tela não quebra e o motivo aparece em <LookupProblems/>.
+    const ownerIds = (ba || []).map((a) => a.ownerPersonId).filter(Boolean);
+    const peopleNames = await getPeopleNames(ownerIds).catch(lookupFallback("as pessoas", {}));
+    return { bankAccounts: ba || [], costCenters: cc || [], resultCenters: rc || [], peopleNames };
+  }, { key: "lancamentos:apoio", isEmpty: () => false });
+  const bankAccounts = useMemo(() => supportQuery.data?.bankAccounts || [], [supportQuery.data]);
+  const costCenters = useMemo(() => supportQuery.data?.costCenters || [], [supportQuery.data]);
+  const resultCenters = useMemo(() => supportQuery.data?.resultCenters || [], [supportQuery.data]);
+  const peopleNames = useMemo(() => supportQuery.data?.peopleNames || {}, [supportQuery.data]);
+
+  const summaryQuery = useAsyncState(getFinancialEntriesSummary, { key: "lancamentos:resumo", isEmpty: () => false });
+  const summary = summaryQuery.data || { totalPayable: 0, totalReceivable: 0, overdueCount: 0, settledCount: 0, byStatus: [], byCostCenter: [] };
+
+  // Lista paginada no servidor — a carga principal da tela (F13).
+  const pageQuery = useAsyncState(
+    () => listFinancialEntriesPage({ page, pageSize, search: debouncedQuery, nature: natureFilter, status: statusFilter }),
+    { key: "lancamentos:lista", deps: [page, pageSize, debouncedQuery, natureFilter, statusFilter], isEmpty: () => false }
+  );
+  const pageItems = useMemo(() => pageQuery.data?.items || [], [pageQuery.data]);
+  const total = pageQuery.data?.total || 0;
+
+  // Vencidas: lista limitada (o total vem do resumo) — não baixa as milhares de vencidas.
+  const overdueQuery = useAsyncState(
+    () => listFinancialEntriesPage({ overdue: true, pageSize: 8, page: 1 }),
+    { key: "lancamentos:vencidas", isEmpty: () => false }
+  );
+  const overdueEntries = useMemo(() => overdueQuery.data?.items || [], [overdueQuery.data]);
   const [deleteTarget, setDeleteTarget] = useState(null);
   // Exportação dos lançamentos de uma competência pelo POST /exports (M9-D822): formato, finalidade, justificativa, verificação em duas etapas e prazo de validade.
   const [exportOpen, setExportOpen] = useState(false);
@@ -93,19 +124,10 @@ export default function LancamentosPage() {
     return bankAccounts.find((a) => a.id === id) || null;
   }
 
-  function ownerOf(account) {
+  function ownerNameOf(account) {
     if (!account?.ownerPersonId) return null;
-    return people.find((p) => p.id === account.ownerPersonId) || null;
+    return peopleNames[account.ownerPersonId] || null;
   }
-
-  const filtered = useMemo(() => {
-    return entries.filter((e) => {
-      if (query && !(e.description || "").toLowerCase().includes(query.toLowerCase())) return false;
-      if (natureFilter && e.nature !== natureFilter) return false;
-      if (statusFilter && e.status !== statusFilter) return false;
-      return true;
-    });
-  }, [entries, query, natureFilter, statusFilter]);
 
   // Não há endpoint de exclusão de lançamento na API (ledger imutável — FIN-003/FIN-010);
   // "excluir" aqui só remove da lista local exibida, sem chamar a API.
@@ -114,34 +136,30 @@ export default function LancamentosPage() {
     setDeleteTarget(null);
   }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   function resetPage() {
     setPage(1);
   }
 
-  const totalPayable = entries.filter((e) => e.nature === "PAYABLE" && e.status === "PENDING").reduce((s, e) => s + Number(e.amount), 0);
-  const totalReceivable = entries.filter((e) => e.nature === "RECEIVABLE" && e.status === "PENDING").reduce((s, e) => s + Number(e.amount), 0);
-  const overdueCount = entries.filter(isEntryOverdue).length;
-  const settledCount = entries.filter((e) => e.status === "SETTLED").length;
-  const overdueEntries = entries.filter(isEntryOverdue);
+  // PERF: cartões e gráficos vêm do /summary (agregados no banco), não da lista carregada.
+  const totalPayable = summary.totalPayable;
+  const totalReceivable = summary.totalReceivable;
+  const overdueCount = summary.overdueCount;
+  const settledCount = summary.settledCount;
 
   const byStatus = useMemo(() => {
-    const counts = {};
-    entries.forEach((e) => { counts[e.status] = (counts[e.status] || 0) + Number(e.amount); });
-    return Object.entries(counts).map(([status, value]) => ({ label: ENTRY_STATUS_LABELS[status] || status, value, displayValue: formatBRLCompact(value), title: formatBRL(value) }));
-  }, [entries]);
+    return (summary.byStatus || []).map(({ status, value }) => ({
+      label: ENTRY_STATUS_LABELS[status] || status, value, displayValue: formatBRLCompact(value), title: formatBRL(value),
+    }));
+  }, [summary.byStatus]);
 
   const byCostCenter = useMemo(() => {
-    const counts = {};
-    entries.forEach((e) => {
-      const cc = costCenters.find((c) => c.id === e.costCenterId);
-      const key = cc ? cc.name : "Sem centro";
-      counts[key] = (counts[key] || 0) + Number(e.amount);
+    return (summary.byCostCenter || []).map(({ costCenterId, value }) => {
+      const cc = costCenters.find((c) => c.id === costCenterId);
+      return { label: cc ? cc.name : "Sem centro", value, displayValue: formatBRLCompact(value), title: formatBRL(value) };
     });
-    return Object.entries(counts).map(([label, value]) => ({ label, value, displayValue: formatBRLCompact(value), title: formatBRL(value) }));
-  }, [entries, costCenters]);
+  }, [summary.byCostCenter, costCenters]);
 
   const columns = [
     {
@@ -150,16 +168,16 @@ export default function LancamentosPage() {
       width: "32%",
       render: (row) => {
         const account = bankAccountOf(row.bankAccountId);
-        const owner = ownerOf(account);
+        const ownerName = ownerNameOf(account);
         return (
           <div className={styles.descCell}>
             <span className={styles.iconStack}>
               <BankLogo bankCode={account?.bankCode} size={30} square />
             </span>
-            {owner ? <Avatar name={owner.legalName} size="sm" className={styles.ownerAvatar} /> : null}
+            {ownerName ? <Avatar name={ownerName} size="sm" className={styles.ownerAvatar} /> : null}
             <div className={styles.nameCell}>
               <span className={styles.nameMain} title={humanizeText(row.description)}>{humanizeText(row.description)}</span>
-              <span className={styles.nameSub}>{bankAccountLabel(account, owner?.legalName)}</span>
+              <span className={styles.nameSub}>{bankAccountLabel(account, ownerName)}</span>
             </div>
           </div>
         );
@@ -235,7 +253,7 @@ export default function LancamentosPage() {
         </Card>
       ) : null}
 
-      <AsyncState result={entriesQuery} loadingLabel="Carregando lançamentos...">
+      <AsyncState result={pageQuery} loadingLabel="Carregando lançamentos...">
         <>
           <div className={styles.grid}>
             <StatTile label="A pagar (pendente)" value={formatBRL(totalPayable)} tone="warning" icon="document" />
@@ -254,7 +272,7 @@ export default function LancamentosPage() {
                 <SearchInput
                   placeholder="Buscar por descrição..."
                   value={query}
-                  onChange={(e) => { setQuery(e.target.value); resetPage(); }}
+                  onChange={(e) => setQuery(e.target.value)}
                 />
                 <Select className={styles.filter} value={natureFilter} onChange={(e) => { setNatureFilter(e.target.value); resetPage(); }}>
                   <option value="">Todas as naturezas</option>
@@ -289,7 +307,7 @@ export default function LancamentosPage() {
               <Card title="Por centro de custo" subtitle="Distribuição em pizza">
                 <PieChart items={byCostCenter} donut={false} />
               </Card>
-              <Card title="Vencidas" subtitle={`${overdueEntries.length} lançamento(s) com vencimento no passado`}>
+              <Card title="Vencidas" subtitle={`${overdueCount} lançamento(s) com vencimento no passado`}>
                 {overdueEntries.length === 0 ? (
                   <p className={styles.emptyText}>Nenhuma conta vencida.</p>
                 ) : (
@@ -301,6 +319,11 @@ export default function LancamentosPage() {
                         <strong className={styles.sideListValue}>{formatBRL(e.amount)}</strong>
                       </li>
                     ))}
+                    {overdueCount > overdueEntries.length ? (
+                      <li className={styles.sideListRow}>
+                        <span className={styles.sideListLabel}>e mais {overdueCount - overdueEntries.length} vencida(s)…</span>
+                      </li>
+                    ) : null}
                   </ul>
                 )}
               </Card>

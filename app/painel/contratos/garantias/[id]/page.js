@@ -20,6 +20,7 @@ import FileViewerModal from "@/components/organisms/FileViewerModal/FileViewerMo
 import Button from "@/components/atoms/Button/Button";
 import Select from "@/components/atoms/Select/Select";
 import { getGuarantee, getContract, updateGuarantee, deleteGuarantee, listGuarantees } from "@/lib/api/legal";
+import { getPeopleNames } from "@/lib/api/people";
 import {
   GUARANTEE_TYPE_LABELS, GUARANTEE_STATUSES, GUARANTEE_STATUS_LABELS, GUARANTEE_STATUS_TONE, CONTRACT_STATUS_LABELS, CONTRACT_STATUS_TONE, normalizeGuaranteeType,
 } from "@/lib/labels/juridico";
@@ -48,7 +49,9 @@ export default function GarantiaDetailPage({ params }) {
       getContract(guarantee.contractId).catch(lookupFallback("o contrato da garantia", null)),
       listGuarantees({ contractId: guarantee.contractId }).catch(lookupFallback("as outras garantias do contrato")),
     ]);
-    return { guarantee, contract, siblings: siblings || [] };
+    // PERF (30/11/2026): só os nomes dos fiadores desta garantia, por id, sem baixar toda a base de contatos.
+    const names = await getPeopleNames([guarantee.guarantorPersonId, ...(guarantee.additionalGuarantorPersonIds || [])]).catch(() => ({}));
+    return { guarantee, contract, siblings: siblings || [], names };
   }, { deps: [params.id], isEmpty: () => false });
 
   if (loadQuery.status !== UI_STATE.CONTENT) {
@@ -59,10 +62,10 @@ export default function GarantiaDetailPage({ params }) {
     );
   }
 
-  const { guarantee, contract, siblings } = loadQuery.data || {};
+  const { guarantee, contract, siblings, names } = loadQuery.data || {};
   if (!guarantee) return notFound();
   const type = normalizeGuaranteeType(guarantee.guaranteeType);
-  const personName = (id) => (id ? support.people.find((p) => p.id === id)?.legalName || "Pessoa cadastrada" : "");
+  const personName = (id) => (id ? (names || {})[id] || "Pessoa cadastrada" : "");
   const replacedBy = guarantee.replacedByGuaranteeId ? siblings.find((g) => g.id === guarantee.replacedByGuaranteeId) : null;
   const replaces = siblings.find((g) => g.replacedByGuaranteeId === guarantee.id) || null;
   // Substituída = histórico do contrato (Caderno M5 §9): não se altera nem se exclui (a API recusa com 409).

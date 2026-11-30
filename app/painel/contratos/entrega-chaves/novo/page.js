@@ -13,7 +13,7 @@ import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { UI_STATE } from "@/lib/asyncState/states";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listContracts, listInspections, createKeyDelivery, listContractParties } from "@/lib/api/legal";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { formatContractLabel, formatDate } from "@/lib/format";
 import {
   CONTRACT_TYPE_LABELS, CONTRACT_STATUS_LABELS, PARTY_ROLE_LABELS,
@@ -29,7 +29,6 @@ export default function NovaEntregaChavesPage() {
   const router = useRouter();
   const [contracts, setContracts] = useState([]);
   const [inspections, setInspections] = useState([]);
-  const [people, setPeople] = useState([]);
   const [actionError, setActionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
@@ -42,13 +41,12 @@ export default function NovaEntregaChavesPage() {
 
   // M9-D940: carregando, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   const loadQuery = useAsyncState(() => {
-    return Promise.all([listContracts(), listInspections(), listPeople()])
-      .then(([contractsRes, inspectionsRes, peopleRes]) => {
+    return Promise.all([listContracts(), listInspections()])
+      .then(([contractsRes, inspectionsRes]) => {
         // O7: sem duplicados (por id) e ordenado pelo número.
         const seen = new Set();
         setContracts((contractsRes || []).filter((c) => (seen.has(c.id) ? false : seen.add(c.id))));
         setInspections(inspectionsRes || []);
-        setPeople(peopleRes || []);
         setForm((prev) => ({
           ...prev,
           contractId: prev.contractId || contractsRes?.[0]?.id || "",
@@ -59,18 +57,26 @@ export default function NovaEntregaChavesPage() {
 
   // F6 (auditoria M45): recebedor só pode ser PARTE do contrato (a API também recusa).
   const [parties, setParties] = useState(null);
+  // PERF: em vez de baixar toda a base de pessoas (~30s), resolvemos só o mapa id→nome das partes
+  // do contrato escolhido (conjunto pequeno).
+  const [partyNames, setPartyNames] = useState({});
   const [contractSearch, setContractSearch] = useState("");
   useEffect(() => {
-    if (!form.contractId) { setParties([]); return undefined; }
+    if (!form.contractId) { setParties([]); setPartyNames({}); return undefined; }
     let cancelled = false;
     setParties(null);
     listContractParties(form.contractId)
-      .then((res) => { if (!cancelled) setParties(res || []); })
+      .then(async (res) => {
+        if (cancelled) return;
+        const list = res || [];
+        setParties(list);
+        const names = await getPeopleNames(list.map((p) => p.personId)).catch(() => ({}));
+        if (!cancelled) setPartyNames(names || {});
+      })
       .catch((error) => { reportLookupProblem("as partes", error); if (!cancelled) setParties([]); });
     return () => { cancelled = true; };
   }, [form.contractId]);
 
-  const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const partyOptions = useMemo(() => {
     const seen = new Set();
     return (parties || []).filter((p) => (seen.has(p.personId) ? false : seen.add(p.personId)));
@@ -195,7 +201,7 @@ export default function NovaEntregaChavesPage() {
                 {parties === null ? <option value="">Carregando partes…</option> : null}
                 {partyOptions.map((p) => (
                   <option key={p.personId} value={p.personId}>
-                    {(peopleById.get(p.personId)?.legalName || "Pessoa")} — {PARTY_ROLE_LABELS[p.partyRole] || "Parte"}
+                    {(partyNames[p.personId] || "Pessoa")} — {PARTY_ROLE_LABELS[p.partyRole] || "Parte"}
                   </option>
                 ))}
               </Select>

@@ -20,7 +20,7 @@ import { lookupFallback } from "@/lib/asyncState/lookup";
 import { activatable } from "@/lib/a11y/keyboard";
 import { apiFetch } from "@/lib/api/client";
 import { getProperty } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import {
   getContract,
   listContractParties,
@@ -57,7 +57,7 @@ import styles from "./page.module.css";
 
 const TIMELINE_TYPE_LABELS = { AMENDMENT: "Aditivo", NOTICE: "Notificação", DELINQUENCY: "Inadimplência", REPAIR: "Reparo", STATUS_CHANGE: "Mudança de situação" };
 const TIMELINE_TYPE_TONE = { AMENDMENT: "info", NOTICE: "warning", DELINQUENCY: "danger", REPAIR: "neutral", STATUS_CHANGE: "brand" };
-const EMPTY = { contract: null, property: null, parent: null, people: [], users: [], parties: [], versions: [], signatures: [], guarantees: [], amendments: [], timeline: [], requirements: [] };
+const EMPTY = { contract: null, property: null, parent: null, names: {}, users: [], parties: [], versions: [], signatures: [], guarantees: [], amendments: [], timeline: [], requirements: [] };
 
 // Carrega tudo do contrato numa chamada; usado na abertura e depois de cada ação (sem voltar ao estado "carregando").
 async function fetchAll(id) {
@@ -67,13 +67,12 @@ async function fetchAll(id) {
     listContractVersions(id),
     listGuarantees({ contractId: id }),
     listContractAmendments(id),
-    listPeople(),
     getContractTimeline(id).catch(lookupFallback("a linha do tempo do contrato", { items: [] })),
     listContractRequirements(id).catch(lookupFallback("as exigências do contrato")),
     apiFetch("/users").catch(lookupFallback("os usuários")),
   ]).catch(nullOn404);
   if (!loaded) return EMPTY;
-  const [contract, parties, versions, guarantees, amendments, people, timeline, requirements, users] = loaded;
+  const [contract, parties, versions, guarantees, amendments, timeline, requirements, users] = loaded;
   const list = versions || [];
   const latest = list[list.length - 1] || null;
   const [property, parent, signatures] = await Promise.all([
@@ -81,8 +80,16 @@ async function fetchAll(id) {
     contract?.parentContractId ? getContract(contract.parentContractId).catch(() => null) : null,
     latest ? listSignatures(latest.id).catch(lookupFallback("as assinaturas")) : [],
   ]);
+  // PERF (30/11/2026): no lugar de baixar toda a base de contatos, resolve só os nomes das
+  // pessoas que aparecem no contrato (partes, procuradores, fiadores e signatários) por id.
+  const personIds = [
+    ...(parties || []).flatMap((p) => [p.personId, p.representedByPersonId]),
+    ...(guarantees || []).map((g) => g.guarantorPersonId),
+    ...(signatures || []).map((s) => s.personId),
+  ].filter(Boolean);
+  const names = await getPeopleNames(personIds).catch(() => ({}));
   return {
-    contract, property, parent, people: people || [], users: users || [], parties: parties || [], versions: list,
+    contract, property, parent, names, users: users || [], parties: parties || [], versions: list,
     signatures: signatures || [], guarantees: guarantees || [], amendments: amendments || [], timeline: (timeline && timeline.items) || [], requirements: requirements || [],
   };
 }
@@ -115,10 +122,10 @@ export default function ContratoDetailPage({ params }) {
     );
   }
 
-  const { contract, property, parent, people, users, parties, versions, signatures, guarantees, amendments, timeline, requirements } = data;
+  const { contract, property, parent, names, users, parties, versions, signatures, guarantees, amendments, timeline, requirements } = data;
   if (!contract) return notFound();
 
-  const personOf = (id) => people.find((p) => p.id === id) || null;
+  const personOf = (id) => (id && names[id] ? { id, legalName: names[id] } : null);
   const userName = (id) => users.find((u) => u.id === id)?.name || null;
   const latestVersion = versions[versions.length - 1] || null;
   const termsLocked = CONTRACT_TERMS_LOCKED_STATUSES.includes(contract.status);
@@ -191,7 +198,7 @@ export default function ContratoDetailPage({ params }) {
               onError={setActionError}
             />
 
-            <PartiesCard contract={contract} parties={parties} people={people} personOf={personOf} onChanged={refresh} onNotice={setNotice} />
+            <PartiesCard contract={contract} parties={parties} personOf={personOf} onChanged={refresh} onNotice={setNotice} />
 
             <Card title="Linha do tempo" subtitle="Aditivos, notificações, inadimplência e reparos, em ordem cronológica">
               {timeline.length === 0 ? (

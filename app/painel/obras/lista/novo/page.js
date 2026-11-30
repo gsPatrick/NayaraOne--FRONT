@@ -12,7 +12,7 @@ import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
 import { createProject } from "@/lib/api/construction";
 import { listProjectTypes, listConstructionMembers } from "@/lib/api/constructionConfig";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { listCostCenters } from "@/lib/api/finance";
 import { apiFetch } from "@/lib/api/client";
 import { dateOnlyInputToIso, isDateInputInvalid, DATE_INPUT_ERROR_MESSAGE, toNumber } from "@/lib/format";
@@ -40,7 +40,7 @@ export default function NovaObraPage() {
   // Filtra apenas usuários ACTIVE no seletor de responsável. Centro de custo é opcional: sem finance:read a falha é registrada (lookupFallback) e o formulário abre.
   const formQuery = useAsyncState(
     async () => {
-      const [properties, users, costCenters, projectTypes] = await Promise.all([listProperties(), listConstructionMembers(), listCostCenters().catch(lookupFallback("os centros de custo")), listProjectTypes().catch(lookupFallback("os tipos de obra"))]);
+      const [properties, users, costCenters, projectTypes] = await Promise.all([listPropertiesLean(), listConstructionMembers(), listCostCenters().catch(lookupFallback("os centros de custo")), listProjectTypes().catch(lookupFallback("os tipos de obra"))]);
       return { properties: properties || [], users: users || [], costCenters: costCenters || [], projectTypes: (projectTypes || []).filter((t) => t.active) };
     },
     { key: "obras-lista-novo", isEmpty: () => false }

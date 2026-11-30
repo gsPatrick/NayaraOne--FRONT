@@ -1,0 +1,56 @@
+.wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4, 16px);
+  cursor: pointer;
+  user-select: none;
+}
+
+.text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.label { font-size: var(--text-body-sm); font-weight: 600; color: var(--color-ink); }
+.hint { font-size: var(--text-caption, 0.8125rem); color: var(--color-ink-muted); line-height: var(--leading-normal); }
+
+/* input nativo escondido, mas acessível/focável */
+.input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.track {
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-control-border, #d0d0d5);
+  transition: background var(--duration-base, 0.24s) var(--ease-out-expo, ease);
+}
+
+.thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform var(--duration-base, 0.24s) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.input:checked ~ .track { background: var(--color-success, #1e7a4c); }
+.input:checked ~ .track .thumb { transform: translateX(18px); }
+
+.input:focus-visible ~ .track {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring, var(--color-brand));
+  outline-offset: 2px;
+}
+
+.disabled { cursor: not-allowed; opacity: 0.55; }
+
+:root[data-theme="dark"] .track,
+:root:not([data-theme="light"]) .track { background: rgba(255, 255, 255, 0.22); }

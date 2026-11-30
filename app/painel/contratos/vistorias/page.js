@@ -16,7 +16,7 @@ import StickyActionBar from "@/components/organisms/StickyActionBar/StickyAction
 import ContractsNavMenu from "@/components/molecules/ContractsNavMenu/ContractsNavMenu";
 import RowActions from "@/components/molecules/RowActions/RowActions";
 import Pagination from "@/components/molecules/Pagination/Pagination";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { listInspections } from "@/lib/api/legal";
 import {
   INSPECTION_TYPES,
@@ -44,7 +44,7 @@ export default function VistoriasPage() {
 
   // M9-D940: carregando, vazio, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   const listQuery = useAsyncState(async () => {
-    const [inspectionsRes, propertiesRes] = await Promise.all([listInspections(), listProperties()]);
+    const [inspectionsRes, propertiesRes] = await Promise.all([listInspections(), listPropertiesLean()]);
     return { inspections: inspectionsRes || [], properties: propertiesRes || [] };
   }, { key: "contratos-vistorias", isEmpty: (d) => !d || d.inspections.length === 0 });
   const loaded = listQuery.data;

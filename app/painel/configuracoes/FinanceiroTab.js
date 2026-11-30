@@ -2,13 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
-import Select from "@/components/atoms/Select/Select";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
-import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { invalidateAsyncCache, useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { toNumber } from "@/lib/format";
@@ -68,7 +65,6 @@ export default function FinanceiroTab() {
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [success, setSuccess] = useState("");
-  const [touched, setTouched] = useState({}); // erro de faixa aparece ao sair do campo
   // Dado fresco que chega depois de o usuário digitar não apaga o que foi digitado.
   const formRef = useRef({ values: null, original: null });
 
@@ -157,40 +153,25 @@ export default function FinanceiroTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>
+              <div className={styles.settingsList}>
                 {group.fields.map((field) => {
                   const id = `fin-${field.key}`;
-                  if (field.type === "boolean") {
-                    return (
-                      <div key={field.key}>
-                        <Checkbox id={id} label={field.label} checked={Boolean(values[field.key])} onChange={(e) => handleChange(field.key, e.target.checked)} />
-                        <p>{field.helper}</p>
-                      </div>
-                    );
-                  }
-                  if (field.type === "select") {
-                    return (
-                      <FormField key={field.key} label={field.label} htmlFor={id} helper={field.helper}>
-                        <Select id={id} value={values[field.key]} onChange={(e) => handleChange(field.key, e.target.value)}>
-                          {field.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </Select>
-                      </FormField>
-                    );
-                  }
-                  const message = touched[field.key] ? fieldError(field, values[field.key]) : null;
-                  const range = field.type === "integer" ? integerRangeText(field) : decimalRangeText(field);
-                  const inForce = effectiveText(field, effective[field.key]);
+                  const isNum = field.type === "integer" || field.type === "decimal" || field.type === "number";
+                  const range = field.type === "integer" ? integerRangeText(field) : (field.type === "decimal" ? decimalRangeText(field) : "");
+                  const inForce = isNum ? effectiveText(field, effective[field.key]) : "";
+                  const helper = [field.helper, range, inForce].filter(Boolean).join(" ");
+                  // Stepper limita à faixa, então o valor nunca sai inválido; a mensagem fica como salvaguarda.
+                  const message = isNum ? fieldError(field, values[field.key]) : null;
                   return (
-                    <FormField key={field.key} label={field.label} htmlFor={id} helper={inForce ? `${field.helper} ${range} ${inForce}` : `${field.helper} ${range}`} error={message}>
-                      <DecimalInput
-                        id={id}
-                        maxDecimals={field.type === "integer" ? 0 : field.maxDecimals}
-                        value={String(values[field.key] ?? "")}
-                        onChange={(e) => handleChange(field.key, e.target.value)}
-                        onBlur={() => setTouched((prev) => ({ ...prev, [field.key]: true }))}
-                        error={Boolean(message)}
-                      />
-                    </FormField>
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={helper}
+                      error={message}
+                      onChange={(v) => handleChange(field.key, v)}
+                    />
                   );
                 })}
               </div>

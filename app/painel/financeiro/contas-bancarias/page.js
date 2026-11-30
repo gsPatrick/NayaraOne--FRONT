@@ -30,14 +30,14 @@ import {
 import { getBankName } from "@/lib/mock/banks";
 import { maskAccountNumber } from "@/lib/mask";
 import { listBankAccounts } from "@/lib/api/finance";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { bankAccountLabel } from "@/lib/finance/labels";
 import styles from "./page.module.css";
 
 export default function ContasBancariasPage() {
   const router = useRouter();
   const [accounts, setAccounts] = useState([]);
-  const [people, setPeople] = useState([]);
+  const [peopleNames, setPeopleNames] = useState({});
   const [actionError, setActionError] = useState("");
   const [query, setQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -49,24 +49,29 @@ export default function ContasBancariasPage() {
   }, [pageSize]);
 
   // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único; a tela mostra o vazio de cada bloco.
+  // PERF (30/11/2026): não baixa mais a base inteira de pessoas — resolve só os nomes dos donos das contas
+  // (getPeopleNames), mas segue sendo APOIO com degradação graciosa (lookupFallback): se falhar, a conta
+  // aparece como "Conta operacional" e a tela não quebra.
   const accountsQuery = useAsyncState(async () => {
-    const [ba, pp] = await Promise.all([listBankAccounts(), listPeople().catch(lookupFallback("as pessoas"))]); // pessoas é apoio (M9-D850, F13)
-    return { accounts: ba || [], people: pp || [] };
+    const ba = await listBankAccounts();
+    const ownerIds = (ba || []).map((a) => a.ownerPersonId).filter(Boolean);
+    const names = await getPeopleNames(ownerIds).catch(lookupFallback("as pessoas")); // pessoas é apoio (M9-D850, F13)
+    return { accounts: ba || [], peopleNames: names || {} };
   }, { key: "contas-bancarias", isEmpty: () => false });
   useEffect(() => {
     if (!accountsQuery.data) return;
     setAccounts(accountsQuery.data.accounts);
-    setPeople(accountsQuery.data.people);
+    setPeopleNames(accountsQuery.data.peopleNames);
   }, [accountsQuery.data]);
 
   function personName(id) {
     if (!id) return "Conta operacional";
-    return people.find((p) => p.id === id)?.legalName || "Conta operacional";
+    return peopleNames[id] || "Conta operacional";
   }
 
   const filtered = useMemo(
     () => accounts.filter((a) => bankAccountLabel(a, personName(a.ownerPersonId)).toLowerCase().includes(query.toLowerCase())),
-    [accounts, query, people]
+    [accounts, query, peopleNames]
   );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));

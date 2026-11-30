@@ -129,7 +129,7 @@ export default function NovaGarantiaPage() {
         </Card>
 
         <Card title={`Dados de ${GUARANTEE_TYPE_LABELS[guaranteeType]}`}>
-          <GuaranteeTypeFields type={guaranteeType} form={form} onChange={setForm} support={{ people: support.people, depositEntries, otherFlows: support.otherFlows }} />
+          <GuaranteeTypeFields type={guaranteeType} form={form} onChange={setForm} support={{ depositEntries, otherFlows: support.otherFlows }} />
         </Card>
 
         {problem ? <Alert tone={baseProblem ? "info" : "danger"}>{problem}</Alert> : null}

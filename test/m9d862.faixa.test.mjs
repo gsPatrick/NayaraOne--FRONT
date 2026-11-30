@@ -57,6 +57,6 @@ test("m9d862 validação do Salvar usa a mesma regra e não compara com undefine
   assert.equal(integerInRange(NaN, semMax), false);
   assert.equal(integerInRange(400, { min: 1, max: 365 }), false);
   const tab = fs.readFileSync(new URL("GovernancaTab.js", dir), "utf8");
-  assert.match(tab, /helper=\{integerRangeText\(field\)\}/);
+  assert.match(tab, /integerRangeText\(field\)/);
   assert.doesNotMatch(tab, /\$\{field\.max\}/);
 });

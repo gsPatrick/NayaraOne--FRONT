@@ -17,7 +17,7 @@ import BankAccountSelect from "@/components/molecules/BankAccountSelect/BankAcco
 import { ENTRY_NATURE_LABELS } from "@/lib/mock/finance";
 import { listBankAccounts, listCostCenters, listResultCenters, listChartAccounts, createFinancialEntry } from "@/lib/api/finance";
 import { listContracts, listContractParties } from "@/lib/api/legal";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { friendlyFinanceError } from "@/lib/finance/extras";
 import { DUE_REQUIRED_TEXT, newEntryDueMissing, requiresDueDate } from "@/lib/finance/openEntryRequired";
 import { generateIdempotencyKey } from "@/lib/offline/offlineQueue";
@@ -36,7 +36,7 @@ export default function NovoLancamentoPage() {
   const [resultCenters, setResultCenters] = useState([]);
   const [chartAccounts, setChartAccounts] = useState([]);
   const [contracts, setContracts] = useState([]);
-  const [people, setPeople] = useState([]);
+  const [peopleNames, setPeopleNames] = useState({});
   const [parties, setParties] = useState([]);
   const [partiesLoading, setPartiesLoading] = useState(false);
   const [amountTouched, setAmountTouched] = useState(false);
@@ -82,15 +82,16 @@ export default function NovoLancamentoPage() {
   const entryIdempotencyKeyRef = useRef(null);
 
   // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único de estados. Listas de apoio (plano de contas,
-  // contratos, pessoas) que falham são registradas (lookupFallback) e avisadas pelo aviso de listas auxiliares.
+  // contratos) que falham são registradas (lookupFallback) e avisadas pelo aviso de listas auxiliares.
+  // PERF (30/11/2026): não baixa mais a base inteira de pessoas — os nomes dos titulares de caução são resolvidos
+  // sob demanda (getPeopleNames) só quando um contrato é escolhido e suas partes são carregadas.
   const formDataQuery = useAsyncState(async () => {
     const [ba, cc, rc] = await Promise.all([listBankAccounts(), listCostCenters(), listResultCenters()]);
-    const [ca, ct, pp] = await Promise.all([
+    const [ca, ct] = await Promise.all([
       listChartAccounts().catch(lookupFallback("o plano de contas")),
       listContracts().catch(lookupFallback("os contratos")),
-      listPeople().catch(lookupFallback("as pessoas")),
     ]);
-    return { ba: ba || [], cc: cc || [], rc: rc || [], ca: ca || [], ct: ct || [], pp: pp || [] };
+    return { ba: ba || [], cc: cc || [], rc: rc || [], ca: ca || [], ct: ct || [] };
   }, { key: "lancamentos-novo", isEmpty: () => false });
   useEffect(() => {
     const data = formDataQuery.data;
@@ -101,7 +102,6 @@ export default function NovoLancamentoPage() {
     setForm((prev) => (prev.bankAccountId ? prev : { ...prev, bankAccountId: data.ba[0]?.id || "" }));
     setChartAccounts(data.ca);
     setContracts(data.ct);
-    setPeople(data.pp);
   }, [formDataQuery.data]);
 
   // BUG REAL CORRIGIDO (auditoria externa Nayara, 2026-10-07; contrato, Centro Financeiro
@@ -164,7 +164,15 @@ export default function NovoLancamentoPage() {
     if (!contractId) return;
     setPartiesLoading(true);
     listContractParties(contractId)
-      .then((items) => setParties(items || []))
+      .then((items) => {
+        const list = items || [];
+        setParties(list);
+        // Resolve os nomes das partes (titular de caução) sob demanda, sem baixar a base inteira.
+        const ids = list.map((p) => p.personId).filter(Boolean);
+        getPeopleNames(ids)
+          .then((names) => setPeopleNames((prev) => ({ ...prev, ...(names || {}) })))
+          .catch((error) => reportLookupProblem("as pessoas", error));
+      })
       .catch((error) => { reportLookupProblem("as partes", error); setParties([]); })
       .finally(() => setPartiesLoading(false));
   }
@@ -402,7 +410,7 @@ export default function NovoLancamentoPage() {
                       <option value="">{form.contractId ? (partiesLoading ? "Carregando partes..." : "Selecione o titular...") : "Escolha o contrato primeiro"}</option>
                       {holderOptions.map((p) => (
                         <option key={p.personId} value={p.personId}>
-                          {(people.find((x) => x.id === p.personId)?.legalName) || "Pessoa sem nome"} — {PARTY_ROLE_LABEL[p.partyRole] || "Parte"}
+                          {peopleNames[p.personId] || "Pessoa sem nome"} — {PARTY_ROLE_LABEL[p.partyRole] || "Parte"}
                         </option>
                       ))}
                     </Select>

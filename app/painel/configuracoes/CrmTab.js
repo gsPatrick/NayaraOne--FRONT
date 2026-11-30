@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
 import Button from "@/components/atoms/Button/Button";
-import Input from "@/components/atoms/Input/Input";
 import Select from "@/components/atoms/Select/Select";
 import Alert from "@/components/molecules/Alert/Alert";
 import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
-import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { invalidateAsyncCache, useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listSettings, updateSetting } from "@/lib/api/settings";
@@ -35,7 +34,6 @@ export default function CrmTab() {
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [success, setSuccess] = useState("");
-  const [touched, setTouched] = useState({});
   const formRef = useRef({ values: null, original: null });
   const { users, error: usersError } = useActiveUsers();
 
@@ -94,8 +92,7 @@ export default function CrmTab() {
 
   function renderField(field) {
     const id = `crm-${field.key}`;
-    const message = touched[field.key] ? crmFieldError(field, values[field.key]) : null;
-    const blur = () => setTouched((prev) => ({ ...prev, [field.key]: true }));
+    // Responsável do lead: lista de usuários da empresa (dinâmica e grande) segue como Select próprio.
     if (field.type === "user") {
       return (
         <FormField key={field.key} label={field.label} htmlFor={id} helper={usersError || field.helper}>
@@ -106,19 +103,19 @@ export default function CrmTab() {
         </FormField>
       );
     }
-    if (field.type === "integer") {
-      return (
-        <FormField key={field.key} label={field.label} htmlFor={id} helper={`${field.helper} ${integerRangeText(field)}`} error={message}>
-          <DecimalInput id={id} maxDecimals={0} value={values[field.key]} onChange={(e) => handleChange(field.key, e.target.value)} onBlur={blur} error={Boolean(message)} />
-        </FormField>
-      );
-    }
+    const range = field.type === "integer" ? integerRangeText(field) : "";
+    const helper = [field.helper, range].filter(Boolean).join(" ");
+    const message = crmFieldError(field, values[field.key]);
     return (
-      <div key={field.key} className="formGridFull">
-        <FormField label={field.label} htmlFor={id} helper={field.helper} error={message}>
-          <Input id={id} value={values[field.key]} onChange={(e) => handleChange(field.key, e.target.value)} onBlur={blur} error={Boolean(message)} />
-        </FormField>
-      </div>
+      <SettingField
+        key={field.key}
+        id={id}
+        field={field}
+        value={values[field.key]}
+        helper={helper}
+        error={message}
+        onChange={(v) => handleChange(field.key, v)}
+      />
     );
   }
 
@@ -140,7 +137,7 @@ export default function CrmTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>{group.fields.map(renderField)}</div>
+              <div className={styles.settingsList}>{group.fields.map(renderField)}</div>
             </div>
           ))}
         </div>

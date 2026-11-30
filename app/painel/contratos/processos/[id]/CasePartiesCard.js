@@ -9,28 +9,39 @@ import Select from "@/components/atoms/Select/Select";
 import FormField from "@/components/molecules/FormField/FormField";
 import Alert from "@/components/molecules/Alert/Alert";
 import EmptyState from "@/components/molecules/EmptyState/EmptyState";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { listLegalCaseParties, addLegalCaseParty } from "@/lib/api/legal";
+import { getPeopleNames } from "@/lib/api/people";
 import { legalErrorMessage } from "@/lib/legal/legalErrors";
 import { CASE_PARTY_ROLE_LABELS } from "@/lib/labels/juridico";
 import styles from "./page.module.css";
 
-export default function CasePartiesCard({ legalCase, people, onChanged }) {
+export default function CasePartiesCard({ legalCase, onChanged }) {
   const [parties, setParties] = useState([]);
   const [form, setForm] = useState({ personId: "", partyRole: "PLAINTIFF" });
+  const [personName, setPersonName] = useState("");
+  // Nomes das pessoas das partes já cadastradas (por id), sem baixar toda a base de contatos.
+  const [names, setNames] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
     listLegalCaseParties(legalCase.id)
-      .then((list) => alive && setParties(Array.isArray(list) ? list : []))
+      .then(async (list) => {
+        if (!alive) return;
+        const arr = Array.isArray(list) ? list : [];
+        setParties(arr);
+        const map = await getPeopleNames(arr.map((p) => p.personId)).catch(() => ({}));
+        if (alive) setNames(map);
+      })
       .catch((err) => alive && setError(legalErrorMessage(err, "Não foi possível carregar as partes.")));
     return () => {
       alive = false;
     };
   }, [legalCase.id]);
 
-  const personName = (id) => people.find((p) => p.id === id)?.legalName || "Pessoa sem acesso no cadastro";
+  const partyPersonName = (id) => names[id] || "Pessoa sem acesso no cadastro";
 
   async function handleAdd() {
     if (!form.personId) return;
@@ -39,7 +50,9 @@ export default function CasePartiesCard({ legalCase, people, onChanged }) {
     try {
       const created = await addLegalCaseParty(legalCase.id, form);
       setParties((prev) => [...prev, created]);
+      setNames((prev) => ({ ...prev, [created.personId]: personName }));
       setForm((prev) => ({ ...prev, personId: "" }));
+      setPersonName("");
       onChanged?.();
     } catch (err) {
       setError(legalErrorMessage(err, "Não foi possível incluir a parte."));
@@ -57,7 +70,7 @@ export default function CasePartiesCard({ legalCase, people, onChanged }) {
         parties.map((p) => (
           <div key={p.id} className={styles.deadlineRow}>
             <div className={styles.deadlineInfo}>
-              <span className={styles.deadlineDesc}>{personName(p.personId)}</span>
+              <span className={styles.deadlineDesc}>{partyPersonName(p.personId)}</span>
             </div>
             <Badge tone="info">{CASE_PARTY_ROLE_LABELS[p.partyRole] || "Parte"}</Badge>
           </div>
@@ -65,12 +78,12 @@ export default function CasePartiesCard({ legalCase, people, onChanged }) {
       )}
       <div className={styles.formRow}>
         <FormField label="Pessoa" htmlFor="f-case-party-person">
-          <Select id="f-case-party-person" value={form.personId} onChange={(e) => setForm((prev) => ({ ...prev, personId: e.target.value }))}>
-            <option value="">Selecione</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>{p.legalName}</option>
-            ))}
-          </Select>
+          <PersonPicker
+            id="f-case-party-person"
+            personId={form.personId}
+            value={personName}
+            onSelect={({ name, personId }) => { setPersonName(personId ? name : ""); setForm((prev) => ({ ...prev, personId: personId || "" })); }}
+          />
         </FormField>
         <FormField label="Papel no processo" htmlFor="f-case-party-role">
           <Select id="f-case-party-role" value={form.partyRole} onChange={(e) => setForm((prev) => ({ ...prev, partyRole: e.target.value }))}>

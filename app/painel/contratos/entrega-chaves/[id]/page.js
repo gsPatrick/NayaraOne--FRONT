@@ -16,7 +16,7 @@ import { nullOn404 } from "@/lib/asyncState/notFound";
 import { lookupFallback } from "@/lib/asyncState/lookup";
 import { useHasPermission } from "@/lib/rbac/useHasPermission";
 import Button from "@/components/atoms/Button/Button";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { getKeyDelivery, getContract, getInspection, listContractParties, getKeyDeliveryTermPreview } from "@/lib/api/legal";
 import {
   KEY_DELIVERY_STATUS_LABELS,
@@ -51,7 +51,9 @@ export default function EntregaChavesDetailPage({ params }) {
   const [delivery, setDelivery] = useState(null);
   const [contract, setContract] = useState(null);
   const [inspection, setInspection] = useState(null);
-  const [people, setPeople] = useState([]);
+  // PERF: em vez de baixar toda a base de pessoas (~30s), guardamos só o mapa id→nome das pessoas
+  // citadas nesta entrega (recebedor, signatário do termo e partes do contrato).
+  const [peopleNames, setPeopleNames] = useState({});
   const [parties, setParties] = useState([]);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState(null);
@@ -68,24 +70,31 @@ export default function EntregaChavesDetailPage({ params }) {
 
   // M9-D940: carregando, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   const loadQuery = useAsyncState(() => {
-    return Promise.all([getKeyDelivery(params.id), listPeople()])
+    return getKeyDelivery(params.id)
       .catch(nullOn404) // 404 da API: o registro não existe, a tela chama notFound()
-      .then(async (loaded) => {
-        if (!loaded) {
+      .then(async (deliveryRes) => {
+        if (!deliveryRes) {
           setDelivery(null);
           return;
         }
-        const [deliveryRes, peopleRes] = loaded;
         setDelivery(deliveryRes);
-        setPeople(Array.isArray(peopleRes) ? peopleRes : []);
+        let partiesRes = [];
         if (deliveryRes?.contractId) {
           const [c, ps] = await Promise.all([
             getContract(deliveryRes.contractId).catch(lookupFallback("o contrato da entrega", null)),
             listContractParties(deliveryRes.contractId).catch(lookupFallback("as partes do contrato")),
           ]);
           setContract(c);
-          setParties(Array.isArray(ps) ? ps : []);
+          partiesRes = Array.isArray(ps) ? ps : [];
+          setParties(partiesRes);
         }
+        // PERF: resolve só os nomes das pessoas citadas nesta entrega (não a base inteira).
+        const names = await getPeopleNames([
+          deliveryRes.deliveredToPersonId,
+          deliveryRes.termSignedByPersonId,
+          ...partiesRes.map((p) => p.personId),
+        ]).catch(() => ({}));
+        setPeopleNames(names || {});
         if (deliveryRes?.inspectionId) {
           setInspection(await getInspection(deliveryRes.inspectionId).catch(lookupFallback("a vistoria vinculada", null)));
         }
@@ -110,8 +119,10 @@ export default function EntregaChavesDetailPage({ params }) {
     return () => { cancelled = true; clearTimeout(t); };
   }, [delivery?.id, delivery?.status, delivery?.termText, delivery?.deliveredToPersonId, releaseOpen, releaseForm]);
 
+  // personOf mantém a forma { legalName } esperada pelos consumidores (aqui e no ReleaseKeysModal),
+  // agora alimentada só pelo mapa id→nome (sem baixar a base inteira de pessoas).
   function personOf(id) {
-    return people.find((p) => p.id === id) || null;
+    return id && peopleNames[id] ? { legalName: peopleNames[id] } : null;
   }
 
   if (loadQuery.status !== UI_STATE.CONTENT) {

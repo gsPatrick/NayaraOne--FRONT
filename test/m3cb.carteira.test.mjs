@@ -64,6 +64,6 @@ test("m3 M3-21 / DEC-049: a aba CRM traz o teto de registros e o MFA da exporta√
   assert.match(mfa.helper, /n√£o aceita desligar/);
   const tab = read("app/painel/configuracoes/CrmCarteiraTab.js");
   assert.match(tab, /listSettings\("exportacao\.crm\."\)/);
-  assert.match(tab, /DecimalInput/);
+  assert.match(tab, /SettingField/);
   assert.match(tab, /toNumber\(value\)/);
 });

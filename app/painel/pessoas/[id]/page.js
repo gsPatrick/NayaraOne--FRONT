@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { reportLookupProblem } from "@/lib/asyncState/lookup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AppShell from "@/components/organisms/AppShell/AppShell";
@@ -32,8 +33,8 @@ import {
   VERIFICATION_TONE,
 } from "@/lib/mock/people";
 import { OWNER_ROLE_LABELS, AVAILABILITY_STATUS_LABELS } from "@/lib/mock/properties";
-import { listPeople, getPerson, listPersonConsents, consentByChannel, listDuplicatePairs, deletePerson, mergePeople, ingestPersonDocument, updateDocument } from "@/lib/api/people";
-import { listProperties } from "@/lib/api/properties";
+import { listPeoplePage, getPerson, listPersonConsents, consentByChannel, listDuplicatePairs, deletePerson, mergePeople, ingestPersonDocument, updateDocument } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { formatDate, toNumber } from "@/lib/format";
 import { buildGoogleMapsUrl, buildGoogleMapsEmbedUrl } from "@/lib/maps";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
@@ -139,12 +140,28 @@ export default function PersonDetailPage({ params }) {
   // Mesclar/Merge encontrado"). Este estado cobre a busca manual.
   const [manualSearchOpen, setManualSearchOpen] = useState(false);
   const [manualQuery, setManualQuery] = useState("");
+
+  // PERF: busca manual de merge no servidor (nome OU documento), com debounce. Abaixo de 2 chars, limpa.
+  useEffect(() => {
+    const term = manualQuery.trim();
+    if (term.length < 2) { setManualResults([]); return undefined; }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      listPeoplePage({ search: term, pageSize: 8 })
+        .then((res) => { if (!cancelled) setManualResults(res.items || []); })
+        .catch((err) => { if (!cancelled) { reportLookupProblem("a busca de contatos", err); setManualResults([]); } });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [manualQuery]);
   const [manualPartner, setManualPartner] = useState(null);
 
   // A ficha só vale para o id da rota: se params.id mudar sem remontar, o registro antigo não aparece.
   const [loadedPerson, setPerson] = useState(null);
   const person = loadedPerson && String(loadedPerson.id) === String(params.id) ? loadedPerson : null;
-  const [people, setPeople] = useState([]);
+  // PERF: não baixamos mais a base inteira de pessoas (10–31s). Os parceiros de duplicata/merge são
+  // resolvidos por id (getPerson, poucos) e a busca manual de merge usa busca no servidor.
+  const [partnerById, setPartnerById] = useState({});
+  const [manualResults, setManualResults] = useState([]);
   const [duplicatePairs, setDuplicatePairs] = useState([]);
   const [properties, setProperties] = useState([]);
   const [consents, setConsents] = useState({});
@@ -166,17 +183,24 @@ export default function PersonDetailPage({ params }) {
   const personQuery = useAsyncState(
     async () => {
       const isLatest = latest.begin(); // troca rápida de id: só a resposta mais recente grava o estado
-      const [apiPerson, apiPeople, pairs, apiProperties, apiConsents] = await Promise.all([
+      const [apiPerson, pairs, apiProperties, apiConsents] = await Promise.all([
         getPerson(params.id),
-        listPeople(),
         listDuplicatePairs(),
-        listProperties(),
+        listPropertiesLean(),
         listPersonConsents(params.id),
       ]);
+      // Resolve só o parceiro de duplicata (do par que inclui esta pessoa) e o cadastro canônico
+      // (se esta já foi mesclada) — por id, não a base inteira.
+      const pair = (pairs || []).find((pr) => pr.includes(apiPerson.id));
+      const partnerId = pair ? pair.find((id) => id !== apiPerson.id) : null;
+      const partnerIds = [partnerId, apiPerson.mergedInto].filter(Boolean);
+      const partners = await Promise.all(partnerIds.map((id) => getPerson(id).catch((err) => { reportLookupProblem("o contato vinculado", err); return null; })));
       if (isLatest()) {
         setConsents(consentByChannel(apiConsents));
         setPerson(apiPerson);
-        setPeople(apiPeople);
+        const map = {};
+        partnerIds.forEach((id, i) => { if (partners[i]) map[id] = partners[i]; });
+        setPartnerById(map);
         setDuplicatePairs(pairs);
         setProperties(apiProperties);
       }
@@ -210,7 +234,7 @@ export default function PersonDetailPage({ params }) {
 
   const duplicatePair = duplicatePairs.find((pair) => pair.includes(person.id));
   const duplicatePartnerId = duplicatePair ? duplicatePair.find((id) => id !== person.id) : null;
-  const duplicatePartner = duplicatePartnerId ? people.find((p) => p.id === duplicatePartnerId) : null;
+  const duplicatePartner = duplicatePartnerId ? partnerById[duplicatePartnerId] : null;
   // BUG REAL CORRIGIDO (auditoria externa, 14/10/2026): a ordem estava invertida —
   // "duplicatePartner || manualPartner" fazia a sugestão automática de duplicata SEMPRE
   // vencer, mesmo quando o usuário tinha acabado de escolher outra pessoa pela busca manual
@@ -219,31 +243,13 @@ export default function PersonDetailPage({ params }) {
   // usuário (openManualMerge, ou limpo para null pelo botão de duplicata automática), então ele
   // tem que vencer quando presente.
   const mergePartner = manualPartner || duplicatePartner;
-  const mergedIntoPerson = person.mergedInto ? people.find((p) => p.id === person.mergedInto) : null;
+  const mergedIntoPerson = person.mergedInto ? partnerById[person.mergedInto] : null;
   const selectedCanonicalId = canonicalId || person.id;
 
-  const normalizedManualQuery = manualQuery.trim().toLowerCase();
-  // BUG REAL CORRIGIDO (auditoria externa, 14/10/2026): quando a busca não tinha nenhum
-  // dígito (busca por nome puro), "normalizedManualQuery.replace(/\D/g, "")" virava string
-  // vazia, e "qualquerTexto.includes("")" é SEMPRE verdadeiro em JS — isso fazia a condição do
-  // CPF/CNPJ "casar" com todo mundo que tivesse documento cadastrado, mascarando o filtro por
-  // nome (a busca por nome "funcionava" só quando coincidia por acidente com o que o OR do CPF
-  // já tinha liberado). Agora só compara dígito contra dígito quando a busca realmente tem
-  // algum dígito.
-  const normalizedManualQueryDigits = normalizedManualQuery.replace(/\D/g, "");
-  const manualSearchResults =
-    normalizedManualQuery.length < 2
-      ? []
-      : people
-          .filter((p) => p.id !== person.id && p.status !== "MERGED")
-          .filter((p) => {
-            const nameMatch = p.legalName?.toLowerCase().includes(normalizedManualQuery);
-            const docMatch =
-              normalizedManualQueryDigits.length > 0 &&
-              p.taxIdNormalized?.replace(/\D/g, "").includes(normalizedManualQueryDigits);
-            return nameMatch || docMatch;
-          })
-          .slice(0, 8);
+  // PERF: a busca manual de merge (por nome OU CPF/CNPJ) roda no SERVIDOR (listPeoplePage já busca
+  // nos dois), com debounce — não varre mais a base inteira carregada no front. O efeito abaixo
+  // preenche `manualResults`; aqui só removemos a própria pessoa e os cadastros já mesclados.
+  const manualSearchResults = manualResults.filter((p) => p.id !== person.id && p.status !== "MERGED").slice(0, 8);
 
   function openDocumentReader() {
     setDocType("RG");
@@ -725,7 +731,7 @@ export default function PersonDetailPage({ params }) {
           className={styles.manualSearchInput}
         />
         <div className={styles.manualSearchResults}>
-          {normalizedManualQuery.length < 2 ? (
+          {manualQuery.trim().length < 2 ? (
             <p className={styles.manualSearchHint}>Digite ao menos 2 caracteres para buscar.</p>
           ) : manualSearchResults.length === 0 ? (
             <p className={styles.manualSearchHint}>Nenhum cadastro encontrado para “{manualQuery}”.</p>

@@ -1,47 +1,44 @@
 "use client";
 
-import { useMemo } from "react";
+// =============================================================================
+// PAINEL — tela inicial. Design aprovado (hero enxuto, grade bento, gráficos
+// coloridos e o mural NAY de Inteligência & Qualidade), alimentado 100% por DADOS
+// REAIS. A carga segue o padrão único de estados (useAsyncState + AsyncState,
+// M9-D940): cada seção só aparece com a permissão `can.*`, e a falha de uma seção
+// só avisa ("Parte do painel não carregou") sem derrubar as demais.
+// As 7 abas vivem em ./painelTabs.js e as peças de UI em ./painelShared.js.
+// =============================================================================
+
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/organisms/AppShell/AppShell";
-import StatTile from "@/components/molecules/StatTile/StatTile";
+import { useCompany } from "@/lib/context/CompanyContext";
 import Card from "@/components/molecules/Card/Card";
-import Badge from "@/components/atoms/Badge/Badge";
 import Icon from "@/components/atoms/Icon/Icon";
-import Avatar from "@/components/atoms/Avatar/Avatar";
 import Tabs from "@/components/molecules/Tabs/Tabs";
-import BarList from "@/components/molecules/BarList/BarList";
 import Alert from "@/components/molecules/Alert/Alert";
+import AreaChart from "@/components/molecules/AreaChart/AreaChart";
+import PieChart from "@/components/molecules/PieChart/PieChart";
+import ColumnChart from "@/components/molecules/ColumnChart/ColumnChart";
+import SwitchableChart from "@/components/molecules/SwitchableChart/SwitchableChart";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { loadPainelOverview } from "./loadPainelOverview";
 import { AVAILABILITY_STATUS_LABELS } from "@/lib/mock/properties";
 import { STAGES } from "@/lib/mock/opportunities";
-import { AUDIT_LOG, ACTION_LABELS, ENTITY_TYPE_LABELS } from "@/lib/mock/auditLog";
-import { COMPANY_STATUS_LABELS } from "@/lib/mock/companies";
-import { ROLE_LABELS, STATUS_TONE, STATUS_LABELS } from "@/lib/mock/people";
-import { matchRadarToProperties, PROPERTY_TYPE_LABELS } from "@/lib/radarMatching";
-import { formatDateTime, formatBRL, isOverdue } from "@/lib/format";
+import { AUDIT_LOG } from "@/lib/mock/auditLog";
+import { ROLE_LABELS } from "@/lib/mock/people";
+import { matchRadarToProperties } from "@/lib/radarMatching";
+import { formatBRLCompact, isOverdue } from "@/lib/format";
 import { hasPermission } from "@/lib/rbac/permissions";
-import CommandCenter from "@/components/organisms/CommandCenter/CommandCenter"; // M9-D685
+import { GlassKpi, AccentStat, StickyNote, QualityGauge, paint, goldRamp, computeDataQuality, buildNayNotes } from "./painelShared";
+import { buildPainelTabs } from "./painelTabs";
 import styles from "./page.module.css";
 
 const CLOSED_STAGES = ["ganho", "perdido"];
-
-const ENTITY_HREF = {
-  Property: (id) => `/painel/imoveis/${id}`,
-  Person: (id) => `/painel/pessoas/${id}`,
-  Company: (id) => `/painel/empresas/${id}`,
-  User: (id) => `/painel/usuarios/${id}`,
-  PropertyRadar: (id) => `/painel/radar/${id}`,
-};
-
-const ACTION_ICON = {
-  CREATE: "plus",
-  UPDATE: "settings",
-  DELETE: "trash",
-  LOGIN: "logout",
-  STATUS_CHANGE: "shield",
-};
+// Etapas do pipeline (funil) em ordem — exclui fechadas e nutrição.
+const PIPELINE_STAGES = STAGES.filter((s) => !["ganho", "perdido", "nurture"].includes(s.key));
+const STATUS_COLORS = { AVAILABLE: "var(--color-success)", RENTED: "var(--color-info)", SOLD: "var(--color-brand)", WITHDRAWN: "var(--color-warning)" };
 
 const QUICK_ACTIONS = [
   { label: "Novo imóvel", href: "/painel/imoveis/novo", icon: "building", permission: "properties:create" },
@@ -50,55 +47,33 @@ const QUICK_ACTIONS = [
   { label: "Nova empresa", href: "/painel/empresas/novo", icon: "layers", permission: "companies:create" },
 ];
 
-const GRADIENTS = [
-  "linear-gradient(135deg, #3a2f1c 0%, #b8873a 100%)",
-  "linear-gradient(135deg, #1c2a3a 0%, #3a6ab8 100%)",
-  "linear-gradient(135deg, #2a1c3a 0%, #8a3ab8 100%)",
-  "linear-gradient(135deg, #1c3a2a 0%, #3ab86a 100%)",
-];
-
-function hashCode(str = "") {
-  let hash = 0;
-  for (let i = 0; i < str.length; i += 1) hash = (hash << 5) - hash + str.charCodeAt(i);
-  return hash;
-}
-
-function ListRow({ href, icon, avatarName, title, subtitle, right }) {
-  return (
-    <Link href={href} className={styles.listRow}>
-      {avatarName ? (
-        <Avatar name={avatarName} size="sm" />
-      ) : (
-        <span className={styles.listRowIcon}>
-          <Icon name={icon} size={16} />
-        </span>
-      )}
-      <div className={styles.listRowInfo}>
-        <span className={styles.listRowTitle}>{title}</span>
-        {subtitle ? <span className={styles.listRowSubtitle}>{subtitle}</span> : null}
-      </div>
-      {right ? <span className={styles.listRowRight}>{right}</span> : null}
-    </Link>
-  );
-}
-
 export default function PainelPage() {
-  // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único de estados; falha de uma seção só avisa ("Parte do painel não carregou").
+  // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único de estados; falha de uma seção só avisa.
   const painelQuery = useAsyncState(() => loadPainelOverview(), { key: "painel", isEmpty: () => false });
+  const [noteFilter, setNoteFilter] = useState("todos");
+  // Saudação com o nome de quem está logado + relógio ao vivo (atualiza a cada minuto).
+  const { user } = useCompany();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
   const overview = painelQuery.data;
   const can = useMemo(() => overview?.can || {}, [overview]);
   const failedSections = useMemo(() => overview?.failed || [], [overview]);
   const properties = useMemo(() => overview?.properties || [], [overview]);
-  const people = useMemo(() => overview?.people || [], [overview]);
+  // PERF: o painel usa um RESUMO de pessoas (contagens + recentes) em vez da lista inteira.
+  const peopleSummary = useMemo(() => overview?.peopleSummary || { total: 0, byType: { PF: 0, PJ: 0 }, byRole: {}, recent: [] }, [overview]);
+  const peopleNames = useMemo(() => overview?.peopleNames || {}, [overview]);
   const duplicatePairs = useMemo(() => overview?.duplicatePairs || [], [overview]);
   const opportunities = useMemo(() => overview?.opportunities || [], [overview]);
   const radars = useMemo(() => overview?.radars || [], [overview]);
   const companies = useMemo(() => overview?.companies || [], [overview]);
   const users = useMemo(() => overview?.users || [], [overview]);
 
-  const personName = (id) => people.find((p) => p.id === id)?.legalName || "Sem pessoa vinculada";
+  const personName = (id) => peopleNames[id] || "Sem pessoa vinculada";
 
-  // ---- Overview ----
+  // ---- Visão geral ----
   const activeProperties = useMemo(() => properties.filter((p) => p.availabilityStatus === "AVAILABLE"), [properties]);
   const openOpportunities = useMemo(() => opportunities.filter((o) => !CLOSED_STAGES.includes(o.stage)), [opportunities]);
   const overdueOpportunities = useMemo(
@@ -106,10 +81,7 @@ export default function PainelPage() {
     [openOpportunities]
   );
   const radarsWithMatch = useMemo(() => radars.filter((r) => matchRadarToProperties(r, properties).length > 0), [radars, properties]);
-  const recentActivity = useMemo(
-    () => [...AUDIT_LOG].sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt)).slice(0, 6),
-    []
-  );
+  const recentActivity = useMemo(() => [...AUDIT_LOG].sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt)).slice(0, 6), []);
 
   // ---- Imóveis ----
   const propertiesByType = useMemo(() => {
@@ -117,27 +89,53 @@ export default function PainelPage() {
     properties.forEach((p) => { counts[p.type] = (counts[p.type] || 0) + 1; });
     return Object.entries(counts).map(([label, value]) => ({ label, value }));
   }, [properties]);
+  const propertiesByTypeChart = useMemo(() => paint(propertiesByType), [propertiesByType]);
   const propertiesByStatus = useMemo(() => {
     const counts = {};
     properties.forEach((p) => { counts[p.availabilityStatus] = (counts[p.availabilityStatus] || 0) + 1; });
     return counts;
   }, [properties]);
-  const totalPortfolioValue = useMemo(
-    () => properties.reduce((sum, p) => sum + (p.activeOffer?.askingPrice || 0), 0),
+  const statusChart = useMemo(
+    () => Object.entries(propertiesByStatus).map(([status, value]) => ({ label: AVAILABILITY_STATUS_LABELS[status] || status, value, color: STATUS_COLORS[status] || "var(--color-ink-muted)" })),
+    [propertiesByStatus]
+  );
+  const totalPortfolioValue = useMemo(() => properties.reduce((sum, p) => sum + (p.activeOffer?.askingPrice || 0), 0), [properties]);
+  // ÚLTIMOS MEXIDOS: ordena por updatedAt DESC (não createdAt) e pega os 5 mais recentes.
+  const recentProperties = useMemo(
+    () => [...properties].sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)).slice(0, 5),
     [properties]
   );
-  const recentProperties = useMemo(() => [...properties].slice(-6).reverse(), [properties]);
+  // Tendência REAL: novos imóveis por mês (createdAt) nos últimos 6 meses.
+  const propertiesTrend = useMemo(() => {
+    const now = new Date();
+    const buckets = [];
+    for (let i = 5; i >= 0; i -= 1) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      buckets.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""), value: 0 });
+    }
+    const index = Object.fromEntries(buckets.map((b, i) => [b.key, i]));
+    properties.forEach((p) => {
+      const raw = p.createdAt || p.updatedAt;
+      if (!raw) return;
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return;
+      const key = `${d.getFullYear()}-${d.getMonth()}`;
+      if (key in index) buckets[index[key]].value += 1;
+    });
+    return buckets;
+  }, [properties]);
 
-  // ---- Contatos ----
-  const peoplePF = useMemo(() => people.filter((p) => p.personType === "PF").length, [people]);
-  const peoplePJ = useMemo(() => people.filter((p) => p.personType === "PJ").length, [people]);
-  const peopleByRole = useMemo(() => {
-    const counts = {};
-    people.forEach((p) => (p.roles || []).forEach((r) => { counts[r] = (counts[r] || 0) + 1; }));
-    return Object.entries(counts).map(([code, value]) => ({ label: ROLE_LABELS[code] || code, value, code }));
-  }, [people]);
+  // ---- Contatos (do resumo do servidor) ----
+  const peopleTotal = peopleSummary.total;
+  const peoplePF = peopleSummary.byType?.PF || 0;
+  const peoplePJ = peopleSummary.byType?.PJ || 0;
+  const peopleByRole = useMemo(
+    () => Object.entries(peopleSummary.byRole || {}).map(([code, value]) => ({ label: ROLE_LABELS[code] || code, value, code })),
+    [peopleSummary]
+  );
+  const peopleByRoleChart = useMemo(() => paint(peopleByRole), [peopleByRole]);
   const duplicatesCount = duplicatePairs.length;
-  const recentPeople = useMemo(() => [...people].slice(-5).reverse(), [people]);
+  const recentPeople = peopleSummary.recent || [];
 
   // ---- CRM ----
   const oppByStage = useMemo(() => {
@@ -145,11 +143,21 @@ export default function PainelPage() {
     opportunities.forEach((o) => { counts[o.stage] = (counts[o.stage] || 0) + 1; });
     return STAGES.map((s) => ({ label: s.label, value: counts[s.key] || 0, key: s.key }));
   }, [opportunities]);
+  const funnelStages = useMemo(() => {
+    const counts = {};
+    opportunities.forEach((o) => { counts[o.stage] = (counts[o.stage] || 0) + 1; });
+    return goldRamp(PIPELINE_STAGES.map((s) => ({ label: s.label, value: counts[s.key] || 0 })));
+  }, [opportunities]);
   const wonOpportunities = useMemo(() => opportunities.filter((o) => o.stage === "ganho"), [opportunities]);
   const lostOpportunities = useMemo(() => opportunities.filter((o) => o.stage === "perdido"), [opportunities]);
   const winRate = wonOpportunities.length + lostOpportunities.length > 0
     ? Math.round((wonOpportunities.length / (wonOpportunities.length + lostOpportunities.length)) * 100)
     : 0;
+  const oppResult = useMemo(() => [
+    { label: "Ganhas", value: wonOpportunities.length, color: "var(--color-success)" },
+    { label: "Perdidas", value: lostOpportunities.length, color: "var(--color-danger)" },
+    { label: "Em aberto", value: openOpportunities.length, color: "var(--color-info)" },
+  ], [wonOpportunities, lostOpportunities, openOpportunities]);
 
   // ---- Radar ----
   const radarsWithoutMatch = radars.length - radarsWithMatch.length;
@@ -181,342 +189,176 @@ export default function PainelPage() {
     );
   }
 
+  const h = now.getHours();
+  const greeting = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  const firstName = (user?.name || user?.preferredName || "").trim().split(/\s+/)[0] || "";
+  const rawDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long" }).format(now);
+  const dateLabel = rawDate.charAt(0).toUpperCase() + rawDate.slice(1); // "Segunda-feira, 30 de novembro"
+  const timeLabel = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(now);
+
   const quickActions = QUICK_ACTIONS.filter((action) => hasPermission(action.permission));
 
-  const overviewTab = (
-    <>
-      {hasPermission("analytics:read") ? <CommandCenter /> : null}
+  // KPIs do hero e indicadores bento — reais e com o gate da sua origem.
+  const heroKpis = [
+    can.properties && { label: "Imóveis ativos", value: activeProperties.length, hint: `de ${properties.length} no portfólio` },
+    can.opportunities && { label: "Oportunidades abertas", value: openOpportunities.length, hint: `${overdueOpportunities.length} com ação vencida` },
+    can.people && { label: "Contatos", value: peopleTotal.toLocaleString("pt-BR"), hint: `${peoplePJ} PJ · ${peoplePF} PF` },
+  ].filter(Boolean);
 
-      {failedSections.length > 0 ? (
-        <Alert tone="warning" title="Parte do painel não carregou">
-          Algumas seções não puderam ser carregadas agora. As demais informações abaixo estão atualizadas.
-        </Alert>
-      ) : null}
+  const bentoStats = [
+    can.properties && { accent: "gold", icon: "money", label: "Valor em portfólio", value: formatBRLCompact(totalPortfolioValue), trend: `${activeProperties.length} ativos de ${properties.length}`, trendTone: "neutral" },
+    can.people && { accent: "blue", icon: "users", label: "Contatos", value: peopleTotal.toLocaleString("pt-BR"), trend: `${peoplePJ} PJ · ${peoplePF} PF`, trendTone: "neutral" },
+    can.opportunities && { accent: "green", icon: "check", label: "Taxa de conversão", value: `${winRate}%`, trend: `${wonOpportunities.length} ganhas · ${lostOpportunities.length} perdidas`, trendTone: winRate >= 50 ? "success" : "neutral", trendIcon: winRate >= 50 ? "arrowUpCircle" : undefined },
+    can.radars && { accent: "violet", icon: "radar", label: "Radares com match", value: radarsWithMatch.length, trend: `${totalMatches} matches`, trendTone: "neutral" },
+    can.opportunities && { accent: "red", icon: "document", label: "Ações vencidas", value: overdueOpportunities.length, trend: overdueOpportunities.length > 0 ? "precisam de atenção" : "tudo em dia", trendTone: overdueOpportunities.length > 0 ? "danger" : "success", trendIcon: overdueOpportunities.length > 0 ? "clock" : undefined },
+    can.companies && { accent: "teal", icon: "layers", label: "Empresas e unidades", value: `${companies.length} · ${totalUnits}`, trend: can.users ? `${users.length} usuários` : `${activeCompanies.length} ativas`, trendTone: "neutral" },
+  ].filter(Boolean);
 
-      <div className={styles.grid}>
-        {can.properties ? (
-          <StatTile label="Imóveis ativos" value={activeProperties.length} delta={`${properties.length} no total`} tone="success" icon="building" />
-        ) : null}
-        {can.opportunities ? (
-          <StatTile
-            label="Oportunidades abertas"
-            value={openOpportunities.length}
-            delta={`${overdueOpportunities.length} com ação vencida`}
-            tone={overdueOpportunities.length > 0 ? "warning" : "success"}
-            icon="chart"
-          />
-        ) : null}
-        {can.radars ? (
-          <StatTile label="Radares com match" value={radarsWithMatch.length} delta={`de ${radars.length} radares ativos`} tone="info" icon="radar" />
-        ) : null}
-        {can.opportunities ? (
-          <StatTile
-            label="Ações vencidas"
-            value={overdueOpportunities.length}
-            delta={overdueOpportunities.length > 0 ? "precisam de atenção" : "tudo em dia"}
-            tone={overdueOpportunities.length > 0 ? "danger" : "success"}
-            icon="document"
-          />
-        ) : null}
-      </div>
+  const quality = computeDataQuality({ can, failedSections, properties, peopleTotal, duplicatesCount });
+  const allNotes = buildNayNotes({
+    can, failedSections, totalPortfolioValue, activeProperties, properties, winRate,
+    wonOpportunities, lostOpportunities, radars, radarsWithMatch, totalMatches,
+    overdueOpportunities, duplicatesCount, activeUsers, users,
+  });
+  const notes = allNotes.filter((n) => noteFilter === "todos" || n.kind === noteFilter);
+  const hasCharts = can.properties || can.opportunities || can.people;
 
-      {quickActions.length > 0 ? (
-        <div className={styles.quickActions}>
-          {quickActions.map((action) => (
-            <Link href={action.href} className={styles.quickAction} key={action.href}>
-              <Icon name={action.icon} size={16} />
-              {action.label}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-
-      <div className={styles.mainGrid}>
-        {can.opportunities ? (
-        <Card title="Ações vencidas" subtitle={overdueOpportunities.length === 0 ? "Nenhuma pendência no momento" : "Oportunidades com próxima ação atrasada"}>
-          {overdueOpportunities.length === 0 ? (
-            <p className={styles.emptyText}>Nenhuma ação vencida — bom trabalho.</p>
-          ) : (
-            <ul className={styles.overdueList}>
-              {overdueOpportunities.slice(0, 5).map((o) => (
-                <li key={o.id}>
-                  <Link href="/painel/crm" className={styles.overdueRow}>
-                    <Avatar name={personName(o.personId)} size="sm" />
-                    <div className={styles.overdueInfo}>
-                      <span className={styles.overdueName}>{personName(o.personId)}</span>
-                      <span className={styles.overdueAction}>{o.nextAction}</span>
-                    </div>
-                    <span className={styles.overdueDue}>{formatDateTime(o.nextActionDueAt)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        ) : null}
-
-        <Card title="Atividade recente" subtitle="Últimas movimentações do sistema" className={styles.activityCard}>
-          {recentActivity.length === 0 ? (
-            <p className={styles.emptyText}>Nenhuma atividade registrada ainda.</p>
-          ) : (
-            <ul className={styles.activityList}>
-              {recentActivity.map((entry) => {
-                const actor = users.find((u) => u.id === entry.userId);
-                const href = ENTITY_HREF[entry.entityType]?.(entry.entityId);
-                const entityLabel = ENTITY_TYPE_LABELS[entry.entityType] || entry.entityType;
-                return (
-                  <li key={entry.id} className={styles.activityItem}>
-                    <span className={styles.activityIcon}>
-                      <Icon name={ACTION_ICON[entry.action] || "document"} size={14} />
-                    </span>
-                    <div className={styles.activityBody}>
-                      <span className={styles.activityLabel}>
-                        <strong>{actor?.name || "Sistema"}</strong> {(ACTION_LABELS[entry.action] || entry.action).toLowerCase()}
-                        {entry.action !== "LOGIN" ? (
-                          <>
-                            {" "}
-                            {entityLabel.toLowerCase()}
-                            {href ? <> <Link href={href} className={styles.activityLink}>ver</Link></> : null}
-                          </>
-                        ) : null}
-                      </span>
-                      <span className={styles.activityTime}>{formatDateTime(entry.occurredAt)}</span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-      </div>
-    </>
-  );
-
-  const imoveisTab = (
-    <>
-      <div className={styles.grid}>
-        <StatTile label="Total de imóveis" value={properties.length} icon="building" />
-        <StatTile label="Disponíveis" value={propertiesByStatus.AVAILABLE || 0} tone="success" icon="check" />
-        <StatTile label="Alugados" value={propertiesByStatus.RENTED || 0} tone="info" icon="document" />
-        <StatTile label="Valor em portfólio" value={formatBRL(totalPortfolioValue)} icon="money" />
-      </div>
-
-      <Card title="Cadastrados recentemente" subtitle="Últimos imóveis adicionados ao portfólio" className={styles.section}>
-        {recentProperties.length === 0 ? (
-          <p className={styles.emptyText}>Nenhum imóvel cadastrado ainda.</p>
-        ) : (
-          <div className={styles.carousel}>
-            {recentProperties.map((p) => (
-              <Link href={`/painel/imoveis/${p.id}`} className={styles.carouselCard} key={p.id}>
-                <div className={styles.carouselThumb} style={{ background: GRADIENTS[Math.abs(hashCode(p.id)) % GRADIENTS.length] }}>
-                  <Icon name="building" size={22} />
-                </div>
-                <div className={styles.carouselInfo}>
-                  <span className={styles.carouselName}>{p.name}</span>
-                  <span className={styles.carouselMeta}>{p.internalCode} · {p.city}</span>
-                  <span className={styles.carouselPrice}>
-                    {p.activeOffer ? formatBRL(p.activeOffer.askingPrice) : "Sem oferta ativa"}
-                    {p.activeOffer?.offerType === "RENT" ? <span className={styles.carouselPriceSuffix}>/mês</span> : null}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <div className={styles.mainGrid}>
-        <Card title="Por tipo" subtitle="Distribuição do portfólio">
-          <BarList items={propertiesByType} />
-        </Card>
-        <Card title="Por status" subtitle="Situação de disponibilidade">
-          <BarList
-            items={Object.entries(propertiesByStatus).map(([status, value]) => ({
-              label: AVAILABILITY_STATUS_LABELS[status] || status,
-              value,
-            }))}
-          />
-        </Card>
-      </div>
-    </>
-  );
-
-  const contatosTab = (
-    <>
-      <div className={styles.grid}>
-        <StatTile label="Total de contatos" value={people.length} icon="users" />
-        <StatTile label="Pessoas físicas" value={peoplePF} icon="users" />
-        <StatTile label="Pessoas jurídicas" value={peoplePJ} icon="layers" />
-        <StatTile label="Possíveis duplicatas" value={duplicatesCount} tone={duplicatesCount > 0 ? "warning" : "success"} icon="shield" />
-      </div>
-      <div className={styles.mainGrid}>
-        <Card title="Por papel" subtitle="Clientes, proprietários, locatários e fornecedores">
-          <BarList items={peopleByRole} />
-        </Card>
-        <Card title="Cadastrados recentemente" subtitle="Últimos contatos adicionados">
-          <ul className={styles.list}>
-            {recentPeople.map((p) => (
-              <li key={p.id}>
-                <ListRow
-                  href={`/painel/pessoas/${p.id}`}
-                  avatarName={p.legalName}
-                  title={p.legalName}
-                  subtitle={p.personType === "PF" ? "Pessoa física" : "Pessoa jurídica"}
-                  right={<Badge tone={STATUS_TONE[p.status] || "neutral"}>{STATUS_LABELS[p.status] || p.status}</Badge>}
-                />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-    </>
-  );
-
-  const crmTab = (
-    <>
-      <div className={styles.grid}>
-        <StatTile label="Oportunidades no funil" value={opportunities.length} icon="chart" />
-        <StatTile label="Abertas" value={openOpportunities.length} tone="info" icon="chart" />
-        <StatTile label="Taxa de conversão" value={`${winRate}%`} delta={`${wonOpportunities.length} ganhas · ${lostOpportunities.length} perdidas`} tone={winRate >= 50 ? "success" : "warning"} icon="check" />
-        <StatTile label="Ações vencidas" value={overdueOpportunities.length} tone={overdueOpportunities.length > 0 ? "danger" : "success"} icon="document" />
-      </div>
-      <div className={styles.mainGrid}>
-        <Card title="Funil de vendas" subtitle="Oportunidades por etapa">
-          <BarList items={oppByStage} />
-        </Card>
-        <Card title="Ações vencidas" subtitle="Precisam de retorno imediato">
-          {overdueOpportunities.length === 0 ? (
-            <p className={styles.emptyText}>Nenhuma ação vencida.</p>
-          ) : (
-            <ul className={styles.overdueList}>
-              {overdueOpportunities.slice(0, 5).map((o) => (
-                <li key={o.id}>
-                  <Link href="/painel/crm" className={styles.overdueRow}>
-                    <Avatar name={personName(o.personId)} size="sm" />
-                    <div className={styles.overdueInfo}>
-                      <span className={styles.overdueName}>{personName(o.personId)}</span>
-                      <span className={styles.overdueAction}>{o.nextAction}</span>
-                    </div>
-                    <span className={styles.overdueDue}>{formatDateTime(o.nextActionDueAt)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
-    </>
-  );
-
-  const radarTab = (
-    <>
-      <div className={styles.grid}>
-        <StatTile label="Radares ativos" value={radars.length} icon="radar" />
-        <StatTile label="Com match" value={radarsWithMatch.length} tone="success" icon="check" />
-        <StatTile label="Sem match no momento" value={radarsWithoutMatch} tone="neutral" icon="radar" />
-        <StatTile label="Total de matches" value={totalMatches} tone="info" icon="chart" />
-      </div>
-      <Card title="Radares" subtitle="Perfis de busca e resultados">
-        <ul className={styles.list}>
-          {recentRadars.map((r) => {
-            const matches = matchRadarToProperties(r, properties);
-            return (
-              <li key={r.id}>
-                <ListRow
-                  href={`/painel/radar/${r.id}`}
-                  avatarName={personName(r.personId)}
-                  title={personName(r.personId)}
-                  subtitle={`${r.criteriaJson.city || "Qualquer local"} · ${PROPERTY_TYPE_LABELS[r.criteriaJson.propertyType] || r.criteriaJson.propertyType || ""}`}
-                  right={<Badge tone={matches.length > 0 ? "success" : "neutral"}>{matches.length} match{matches.length === 1 ? "" : "es"}</Badge>}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-    </>
-  );
-
-  const empresasTab = (
-    <>
-      <div className={styles.grid}>
-        <StatTile label="Empresas" value={companies.length} icon="layers" />
-        <StatTile label="Ativas" value={activeCompanies.length} tone="success" icon="check" />
-        <StatTile label="Unidades" value={totalUnits} icon="layers" />
-        <StatTile label="Usuários vinculados" value={users.length} icon="users" />
-      </div>
-
-      <Card title="Empresas do grupo" subtitle="Nayara Imóveis, Construções e Administração" className={styles.section}>
-        <ul className={styles.list}>
-          {companies.map((c) => (
-            <li key={c.id}>
-              <ListRow
-                href={`/painel/empresas/${c.id}`}
-                icon="layers"
-                title={c.name}
-                subtitle={`${c.units.length} unidade${c.units.length === 1 ? "" : "s"}`}
-                right={<Badge tone={c.status === "ACTIVE" ? "success" : "neutral"}>{COMPANY_STATUS_LABELS[c.status] || c.status}</Badge>}
-              />
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <div className={styles.mainGrid}>
-        <Card title="Unidades por empresa" subtitle="Distribuição de filiais">
-          <BarList items={unitsByCompany} />
-        </Card>
-        <Card title="Usuários por empresa" subtitle="Equipe vinculada">
-          <BarList items={usersByCompany} />
-        </Card>
-      </div>
-    </>
-  );
-
-  const usuariosTab = (
-    <>
-      <div className={styles.grid}>
-        <StatTile label="Usuários" value={users.length} icon="users" />
-        <StatTile label="Ativos" value={activeUsers.length} tone="success" icon="check" />
-        <StatTile label="Suspensos" value={users.length - activeUsers.length} tone={users.length - activeUsers.length > 0 ? "danger" : "success"} icon="ban" />
-        <StatTile label="Papéis distintos" value={usersByRole.length} icon="shield" />
-      </div>
-      <div className={styles.mainGrid}>
-        <Card title="Por papel" subtitle="Distribuição de acessos">
-          <BarList items={usersByRole} />
-        </Card>
-        <Card title="Usuários" subtitle="Equipe com acesso ao sistema">
-          <ul className={styles.list}>
-            {users.map((u) => (
-              <li key={u.id}>
-                <ListRow
-                  href={`/painel/usuarios/${u.id}`}
-                  avatarName={u.name}
-                  title={u.name}
-                  subtitle={u.email}
-                  right={<Badge tone={u.status === "Ativo" ? "success" : "danger"}>{u.status}</Badge>}
-                />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-    </>
-  );
+  const tabs = buildPainelTabs({
+    can, analyticsAllowed: hasPermission("analytics:read"), personName,
+    properties, opportunities, radars, companies, users,
+    recentProperties, recentPeople, recentRadars, recentActivity,
+    activeProperties, openOpportunities, overdueOpportunities,
+    radarsWithMatch, radarsWithoutMatch, totalMatches,
+    propertiesByStatus, totalPortfolioValue, propertiesByTypeChart, statusChart,
+    peopleTotal, peoplePF, peoplePJ, duplicatesCount, peopleByRoleChart,
+    oppByStage, wonOpportunities, lostOpportunities, winRate, funnelStages, oppResult,
+    activeCompanies, totalUnits, usersByCompany, unitsByCompany,
+    activeUsers, usersByRoleCount: usersByRole,
+  });
 
   return (
     <AppShell title="Painel">
-      <Tabs
-        items={[
-          { label: "Visão geral", content: overviewTab },
-          can.properties ? { label: "Imóveis", content: imoveisTab } : null,
-          can.people ? { label: "Contatos", content: contatosTab } : null,
-          can.opportunities ? { label: "CRM", content: crmTab } : null,
-          can.radars ? { label: "Radar", content: radarTab } : null,
-          can.companies ? { label: "Empresas & Unidades", content: empresasTab } : null,
-          can.users ? { label: "Usuários", content: usuariosTab } : null,
-        ].filter(Boolean)}
-      />
+      <div className={styles.page}>
+        {/* ---------- HERO (enxuto; sem "versão teste") ---------- */}
+        <section className={styles.hero}>
+          <span className={styles.heroGlow} aria-hidden="true" />
+          <div className={styles.heroMain}>
+            <h1 className={styles.heroTitle}>{greeting}{firstName ? `, ${firstName}` : ""}!</h1>
+            <p className={styles.heroSub}>{dateLabel} · {timeLabel}</p>
+          </div>
+          {heroKpis.length > 0 ? (
+            <div className={styles.heroStats}>
+              {heroKpis.map((k) => (
+                <GlassKpi key={k.label} label={k.label} value={k.value} hint={k.hint} />
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        {failedSections.length > 0 ? (
+          <Alert tone="warning" title="Parte do painel não carregou">
+            Algumas seções não puderam ser carregadas agora. As demais informações abaixo estão atualizadas.
+          </Alert>
+        ) : null}
+
+        {quickActions.length > 0 ? (
+          <div className={styles.quickActions}>
+            {quickActions.map((action) => (
+              <Link href={action.href} className={styles.quickAction} key={action.href}>
+                <Icon name={action.icon} size={16} />
+                {action.label}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+
+        {/* ---------- GRADE BENTO DE INDICADORES ---------- */}
+        {bentoStats.length > 0 ? (
+          <section className={styles.bento}>
+            {bentoStats.map((s) => (
+              <AccentStat key={s.label} accent={s.accent} icon={s.icon} label={s.label} value={s.value} trend={s.trend} trendTone={s.trendTone} trendIcon={s.trendIcon} />
+            ))}
+          </section>
+        ) : null}
+
+        {/* ---------- GRÁFICOS COLORIDOS (pares alinhados ao gate; linhas sempre cheias) ---------- */}
+        {hasCharts ? (
+          <section className={styles.charts}>
+            {can.properties ? (
+              <>
+                <Card title="Imóveis por tipo" subtitle="Alterne a visualização" className={styles.cFeature}>
+                  {propertiesByTypeChart.length ? <SwitchableChart items={propertiesByTypeChart} defaultType="donut" /> : <p className={styles.emptyText}>Nenhum imóvel cadastrado ainda.</p>}
+                </Card>
+                <Card title="Portfólio por status" subtitle="Situação de disponibilidade" className={styles.cDonut}>
+                  {statusChart.length ? <PieChart items={statusChart} donut /> : <p className={styles.emptyText}>Sem imóveis para exibir.</p>}
+                </Card>
+                <Card title="Novos imóveis por mês" subtitle="Cadastros nos últimos 6 meses" className={styles.cWide}>
+                  <AreaChart items={propertiesTrend} color="var(--color-brand)" />
+                </Card>
+              </>
+            ) : null}
+            {can.opportunities ? (
+              <>
+                <Card title="Funil de vendas" subtitle="Oportunidades por etapa" className={styles.cFeature}>
+                  <ColumnChart items={funnelStages} />
+                </Card>
+                <Card title="Resultado das oportunidades" subtitle="Ganhas, perdidas e em aberto" className={styles.cDonut}>
+                  <PieChart items={oppResult} donut />
+                </Card>
+              </>
+            ) : null}
+            {can.people ? (
+              <Card title="Contatos por papel" subtitle="Distribuição da base" className={styles.cWide}>
+                {peopleByRoleChart.length ? <ColumnChart items={peopleByRoleChart} /> : <p className={styles.emptyText}>Nenhum contato cadastrado ainda.</p>}
+              </Card>
+            ) : null}
+          </section>
+        ) : null}
+
+        {/* ---------- NAY · Inteligência & Qualidade dos dados ---------- */}
+        {allNotes.length > 0 ? (
+          <section className={styles.insights}>
+            <header className={styles.insightsHead}>
+              <div>
+                <h2 className={styles.insightsTitle}>
+                  <span className={styles.insightsSpark}><Icon name="shield" size={16} /></span>
+                  NAY · Inteligência &amp; Qualidade dos dados
+                </h2>
+                <p className={styles.insightsSub}>Insights automáticos e pendências de cadastro, a partir dos seus dados reais.</p>
+              </div>
+              <div className={styles.filter} role="tablist" aria-label="Filtrar notas">
+                {[
+                  { key: "todos", label: "Todos" },
+                  { key: "ia", label: "IA" },
+                  { key: "qualidade", label: "Qualidade" },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={noteFilter === f.key}
+                    className={[styles.filterBtn, noteFilter === f.key ? styles.filterActive : ""].filter(Boolean).join(" ")}
+                    onClick={() => setNoteFilter(f.key)}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </header>
+            <div className={styles.board}>
+              <QualityGauge score={quality.score} text={quality.text} badges={quality.badges} />
+              <div className={styles.notes}>
+                {notes.length > 0 ? notes.map((n) => <StickyNote key={n.id} note={n} />) : <p className={styles.emptyText}>Nenhuma nota neste filtro.</p>}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ---------- ABAS (./painelTabs.js) ---------- */}
+        <section className={styles.tabsSection}>
+          <Tabs items={tabs} />
+        </section>
+      </div>
     </AppShell>
   );
 }

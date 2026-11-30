@@ -14,7 +14,7 @@ import Modal from "@/components/organisms/Modal/Modal";
 import FormField from "@/components/molecules/FormField/FormField";
 import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { listSupplierQualifications, listPurchaseOrders } from "@/lib/api/procurement";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { formatDate } from "@/lib/format";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { DUE_DILIGENCE_LABELS, DUE_DILIGENCE_TONE, isQualificationExpired, awardBlockReason } from "@/lib/procurement/supplierQualification";
@@ -26,25 +26,32 @@ import { DUE_DILIGENCE_LABELS, DUE_DILIGENCE_TONE, isQualificationExpired, award
 // receberam PO sem nenhuma qualificação registrada; a ficha de cada um fica em ./[id].
 export default function FornecedoresPage() {
   const router = useRouter();
-  // M9-D850: as três leituras formam uma só chamada do padrão de estados; 403 mostra acesso negado, nunca "nenhum fornecedor".
+  // M9-D850: as leituras formam uma só chamada do padrão de estados; 403 mostra acesso negado, nunca "nenhum fornecedor".
+  // PERF (30/11/2026): não baixa mais a base inteira de pessoas — resolve só os nomes dos fornecedores
+  // citados (getPeopleNames), nunca os ~6 mil contatos.
   const query = useAsyncState(
     async () => {
-      const [q, o, p] = await Promise.all([listSupplierQualifications(), listPurchaseOrders(), listPeople()]);
-      return { qualifications: q || [], orders: o || [], people: p || [] };
+      const [q, o] = await Promise.all([listSupplierQualifications(), listPurchaseOrders()]);
+      const supplierIds = [
+        ...(q || []).map((x) => x.supplierPersonId),
+        ...(o || []).map((x) => x.supplierPersonId),
+      ].filter(Boolean);
+      const names = await getPeopleNames(supplierIds);
+      return { qualifications: q || [], orders: o || [], peopleNames: names || {} };
     },
     { key: "fornecedores", isEmpty: () => false }
   );
   const qualifications = useMemo(() => (query.data ? query.data.qualifications : []), [query.data]);
   const orders = useMemo(() => (query.data ? query.data.orders : []), [query.data]);
-  const people = useMemo(() => (query.data ? query.data.people : []), [query.data]);
+  const peopleNames = useMemo(() => (query.data ? query.data.peopleNames : {}), [query.data]);
   const [pickOpen, setPickOpen] = useState(false);
   const [picked, setPicked] = useState({ name: "", personId: "" });
 
   const nameById = useMemo(() => {
-    const map = new Map(people.map((p) => [p.id, p.legalName]));
+    const map = new Map(Object.entries(peopleNames));
     orders.forEach((o) => { if (o.supplierPersonId && o.supplierPersonName && !map.has(o.supplierPersonId)) map.set(o.supplierPersonId, o.supplierPersonName); });
     return map;
-  }, [people, orders]);
+  }, [peopleNames, orders]);
 
   const rows = useMemo(() => {
     const qualifiedIds = new Set(qualifications.map((q) => q.supplierPersonId));

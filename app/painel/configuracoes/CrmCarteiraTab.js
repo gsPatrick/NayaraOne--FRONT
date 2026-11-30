@@ -2,19 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Select from "@/components/atoms/Select/Select";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
-import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listSettings, updateSetting } from "@/lib/api/settings";
 import { isMfaSettingError, isSettingForbidden, mfaSettingMessage } from "@/lib/settings/errorLabel";
 import { toNumber } from "@/lib/format";
-import { integerFieldError, integerInRange, integerRangeError, settingsByKey } from "./settingsFormat";
+import { integerFieldError, integerInRange, integerRangeError, integerRangeText, settingsByKey } from "./settingsFormat";
 import { CRM_CARTEIRA_FIELDS as CRM_FIELDS, CRM_CARTEIRA_GROUPS as CRM_GROUPS } from "./crmCarteiraGroups";
 import styles from "./page.module.css";
 
@@ -91,41 +88,30 @@ export default function CrmCarteiraTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              {group.fields.map((field) => <CrmField key={field.key} field={field} value={values[field.key]} onChange={(value) => setValues((prev) => ({ ...prev, [field.key]: value }))} />)}
+              <div className={styles.settingsList}>
+                {group.fields.map((field) => {
+                  const id = `crm-${field.key}`;
+                  const isNum = ["integer", "decimal", "number"].includes(field.type);
+                  const range = field.type === "integer" ? integerRangeText(field) : "";
+                  const helper = [field.helper, range].filter(Boolean).join(" ");
+                  const message = isNum ? integerFieldError(field, values[field.key]) : null;
+                  return (
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={helper}
+                      error={message}
+                      onChange={(value) => setValues((prev) => ({ ...prev, [field.key]: value }))}
+                    />
+                  );
+                })}
+              </div>
             </div>
           ))}
         </div>
       </AsyncState>
     </Card>
-  );
-}
-
-/** Um campo da aba CRM: lista (Select), inteiro (DecimalInput sem casas) ou liga/desliga (Checkbox). */
-function CrmField({ field, value, onChange }) {
-  const id = `crm-${field.key}`;
-  if (field.type === "boolean") {
-    return (
-      <div>
-        <Checkbox id={id} label={field.label} checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
-        <p>{field.helper}</p>
-      </div>
-    );
-  }
-  if (field.type === "integer") {
-    const error = integerFieldError(field, value);
-    return (
-      <FormField label={field.label} htmlFor={id} helper={field.helper} error={error || undefined}>
-        <DecimalInput id={id} maxDecimals={0} value={String(value ?? "")} error={Boolean(error)} onChange={(e) => onChange(e.target.value)} />
-      </FormField>
-    );
-  }
-  return (
-    <FormField label={field.label} htmlFor={id} helper={field.helper}>
-      <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-        {field.options.map((option) => (
-          <option key={option.value} value={option.value}>{option.label}</option>
-        ))}
-      </Select>
-    </FormField>
   );
 }

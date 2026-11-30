@@ -37,5 +37,8 @@ test("m9d224 mensagem de vazio da tabela larga fica presa à borda e quebra linh
 test("m9d224 regra de escolha do registro tem ajuda e ocupa a linha inteira", () => {
   const tab = ler("app/painel/configuracoes/integracoesEscolhaGroups.js") + ler("app/painel/configuracoes/IntegracoesRegistroTab.js");
   assert.match(tab, /label: "Regra de escolha",\s*helper:/);
-  assert.match(tab, /className="formGridFull">\s*<FormField label=\{field\.label\}/);
+  // Novo padrão Apple-like: cada campo é renderizado pelo SettingField (que dá a linha
+  // inteira aos controles não-booleanos) com a ajuda composta a partir de field.helper.
+  assert.match(tab, /helper = \[field\.helper, range\]/);
+  assert.match(tab, /<SettingField[\s\S]*?field=\{field\}[\s\S]*?helper=\{helper\}/);
 });

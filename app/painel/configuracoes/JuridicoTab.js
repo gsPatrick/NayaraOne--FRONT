@@ -2,19 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
-import Select from "@/components/atoms/Select/Select";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
-import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { invalidateAsyncCache, useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listSettings, updateSetting } from "@/lib/api/settings";
 import { buildLabelMap, isMfaSettingError, isSettingForbidden, labelSettingError, mfaSettingMessage } from "@/lib/settings/errorLabel";
-import { changedFields, integerRangeText, settingsByKey } from "./settingsFormat";
-import { juridicoFieldError, selectOptions, toApiValue, toFormValue } from "./juridicoFormat";
+import { changedFields, decimalRangeText, integerRangeText, settingsByKey } from "./settingsFormat";
+import { juridicoFieldError, toApiValue, toFormValue } from "./juridicoFormat";
 import { JURIDICO_FIELDS, JURIDICO_GROUPS, JURIDICO_PREFIXES } from "./juridicoGroups";
 import styles from "./page.module.css";
 
@@ -34,7 +31,6 @@ export default function JuridicoTab() {
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [success, setSuccess] = useState("");
-  const [touched, setTouched] = useState({}); // erro de faixa aparece ao sair do campo
   // Dado fresco que chega depois de o usuário digitar não apaga o que foi digitado.
   const formRef = useRef({ values: null, original: null });
 
@@ -93,42 +89,6 @@ export default function JuridicoTab() {
     );
   }
 
-  function renderField(field) {
-    const id = `jur-${field.key}`;
-    if (field.type === "boolean") {
-      return (
-        <div key={field.key}>
-          <Checkbox id={id} label={field.label} checked={Boolean(values[field.key])} onChange={(e) => handleChange(field.key, e.target.checked)} />
-          <p>{field.helper}</p>
-        </div>
-      );
-    }
-    if (field.type === "select") {
-      return (
-        <FormField key={field.key} label={field.label} htmlFor={id} helper={field.helper}>
-          <Select id={id} value={values[field.key]} onChange={(e) => handleChange(field.key, e.target.value)}>
-            {selectOptions(field, values[field.key]).map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
-        </FormField>
-      );
-    }
-    const message = touched[field.key] ? juridicoFieldError(field, values[field.key]) : null;
-    return (
-      <FormField key={field.key} label={field.label} htmlFor={id} helper={`${field.helper} ${integerRangeText(field)}`} error={message}>
-        <DecimalInput
-          id={id}
-          maxDecimals={0}
-          value={String(values[field.key] ?? "")}
-          onChange={(e) => handleChange(field.key, e.target.value)}
-          onBlur={() => setTouched((prev) => ({ ...prev, [field.key]: true }))}
-          error={Boolean(message)}
-        />
-      </FormField>
-    );
-  }
-
   return (
     <Card
       title="Locação e Jurídico"
@@ -152,7 +112,26 @@ export default function JuridicoTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>{group.fields.map(renderField)}</div>
+              <div className={styles.settingsList}>
+                {group.fields.map((field) => {
+                  const id = `jur-${field.key}`;
+                  const isNum = ["integer", "decimal", "number"].includes(field.type);
+                  const range = field.type === "integer" ? integerRangeText(field) : (field.type === "decimal" ? decimalRangeText(field) : "");
+                  const helper = [field.helper, range].filter(Boolean).join(" ");
+                  const message = isNum ? juridicoFieldError(field, values[field.key]) : null;
+                  return (
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={helper}
+                      error={message}
+                      onChange={(v) => handleChange(field.key, v)}
+                    />
+                  );
+                })}
+              </div>
             </div>
           ))}
         </div>

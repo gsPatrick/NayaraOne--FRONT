@@ -14,6 +14,7 @@ import { useCommissionsRepassesData } from "./useCommissionsRepassesData";
 import { SkeletonDetail } from "@/components/molecules/SkeletonPatterns/SkeletonPatterns";
 import SearchInput from "@/components/molecules/SearchInput/SearchInput";
 import Select from "@/components/atoms/Select/Select";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import StatTile from "@/components/molecules/StatTile/StatTile";
 import SwitchableChart from "@/components/molecules/SwitchableChart/SwitchableChart";
 import BankLogo from "@/components/atoms/BankLogo/BankLogo";
@@ -50,9 +51,9 @@ import {
   listCostCenters,
   createOwnerRepasse,
 } from "@/lib/api/finance";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { listContracts } from "@/lib/api/legal";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { apiFetch } from "@/lib/api/client";
 import { commissionDescription } from "@/lib/finance/labels";
 import { formatBRL, formatDate, formatPercent, formatContractLabel, toNumber, humanizeText, formatCompetence } from "@/lib/format";
@@ -77,13 +78,18 @@ function propertyLabel(p) {
 function userName(users, id) {
   return users.find((u) => u.id === id)?.name || "Usuário não identificado";
 }
-function personOf(people, id) {
-  return people.find((p) => p.id === id) || null;
-}
-
 export default function ComissoesRepassesPage() {
   // M9-D940: cada bloco carrega pelo padrão único de estados (ver useCommissionsRepassesData).
-  const { commissions, setCommissions, installments, setInstallments, repasses, setRepasses, bankAccounts, pendingEntries, people, users, failed, loading, stale, reload } = useCommissionsRepassesData();
+  const { commissions, setCommissions, installments, setInstallments, repasses, setRepasses, bankAccounts, pendingEntries, users, failed, loading, stale, reload } = useCommissionsRepassesData();
+  // PERF (30/11/2026): nomes dos proprietários dos repasses resolvidos por id, sem baixar toda a base de contatos.
+  const [ownerNames, setOwnerNames] = useState({});
+  useEffect(() => {
+    const ids = repasses.map((r) => r.ownerPersonId).filter(Boolean);
+    if (ids.length === 0) { setOwnerNames({}); return; }
+    let cancelled = false;
+    getPeopleNames(ids).then((map) => { if (!cancelled) setOwnerNames(map || {}); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [repasses]);
   const [newRepasseModal, setNewRepasseModal] = useState(false);
   const [modalError, setModalError] = useState("");
   const [query, setQuery] = useState("");
@@ -407,15 +413,15 @@ export default function ComissoesRepassesPage() {
                 <ul className={styles.list}>
                   {pageItems2.map((r) => {
                     const account = bankAccountOf(r.bankAccountId);
-                    const owner = personOf(people, r.ownerPersonId);
+                    const ownerName = ownerNames[r.ownerPersonId];
                     return (
                       <li key={r.id} className={styles.listRow}>
-                        <Avatar name={owner?.legalName || "?"} size="sm" />
+                        <Avatar name={ownerName || "?"} size="sm" />
                         <span className={styles.bankIconSlot}>
                           <BankLogo bankCode={account?.bankCode} size={28} square />
                         </span>
                         <div className={styles.listRowInfo}>
-                          <span className={styles.listRowTitle}>{owner?.legalName || "Proprietário não encontrado"}</span>
+                          <span className={styles.listRowTitle}>{ownerName || "Proprietário não encontrado"}</span>
                           <span className={styles.listRowSubtitle}>
                             Referência {formatCompetence(r.referenceMonth)} · Bruto {formatBRL(r.grossAmount)} − Deduções {formatBRL(r.deductionsAmount)} = <strong>{formatBRL(r.netAmount)}</strong>
                           </span>
@@ -494,7 +500,6 @@ export default function ComissoesRepassesPage() {
       <NewRepasseModal
         open={newRepasseModal}
         error={modalError}
-        people={people}
         bankAccounts={bankAccounts}
         onClose={() => setNewRepasseModal(false)}
         onConfirm={handleCreateRepasse}
@@ -543,10 +548,10 @@ function formatMonthBR(ym) {
   return m ? `${m[2]}/${m[1]}` : ym;
 }
 
-function NewRepasseModal({ open, error, people, bankAccounts, onClose, onConfirm, busy }) {
+function NewRepasseModal({ open, error, bankAccounts, onClose, onConfirm, busy }) {
   const empty = { ownerPersonId: "", propertyId: "", contractId: "", referenceMonth: "", bankAccountId: "", deductionsAmount: "", deductionsReason: "", sourceEntryIds: [] };
   const [form, setForm] = useState(empty);
-  const [ownerQuery, setOwnerQuery] = useState("");
+  const [ownerName, setOwnerName] = useState("");
   const [properties, setProperties] = useState([]);
   const [contracts, setContracts] = useState([]);
   const [receivables, setReceivables] = useState([]);
@@ -555,10 +560,10 @@ function NewRepasseModal({ open, error, people, bankAccounts, onClose, onConfirm
   useEffect(() => {
     if (!open) return;
     setForm(empty);
-    setOwnerQuery("");
+    setOwnerName("");
     setReceivables([]);
     Promise.all([
-      listProperties().catch(lookupFallback("os imóveis")),
+      listPropertiesLean().catch(lookupFallback("os imóveis")),
       listContracts().catch(lookupFallback("os contratos")),
     ]).then(([props, cts]) => {
       setProperties(Array.isArray(props) ? props : props?.items || []);
@@ -594,14 +599,6 @@ function NewRepasseModal({ open, error, people, bankAccounts, onClose, onConfirm
     return () => { cancelled = true; };
   }, [open, form.propertyId, form.contractId, form.referenceMonth]);
 
-  const owners = useMemo(() => {
-    const q = ownerQuery.trim().toLowerCase();
-    const seen = new Set();
-    return (people || [])
-      .filter((p) => !seen.has(p.id) && seen.add(p.id))
-      .filter((p) => !q || (p.legalName || "").toLowerCase().includes(q) || (p.taxId || "").includes(q))
-      .slice(0, 50);
-  }, [people, ownerQuery]);
   // O4: com proprietário escolhido, só entram os imóveis em que ele consta como proprietário.
   const ownerProperties = form.ownerPersonId
     ? properties.filter((p) => (p.owners || []).some((o) => o.personId === form.ownerPersonId))
@@ -661,16 +658,13 @@ function NewRepasseModal({ open, error, people, bankAccounts, onClose, onConfirm
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {missing.length > 0 ? <p className={styles.modalSubtitle}>Para criar o repasse falta informar: {missing.join(", ")}.</p> : null}
-      <FormField label="Buscar proprietário" htmlFor="nr-owner-q" helper="Digite parte do nome ou CPF/CNPJ (até 50 resultados)">
-        <Input id="nr-owner-q" value={ownerQuery} onChange={(e) => setOwnerQuery(e.target.value)} placeholder="Nome ou documento" />
-      </FormField>
-      <FormField label="Proprietário" htmlFor="nr-owner" required>
-        <Select id="nr-owner" value={form.ownerPersonId} onChange={(e) => setForm((prev) => ({ ...prev, ownerPersonId: e.target.value, propertyId: "", contractId: "", sourceEntryIds: [] }))}>
-          <option value="">Selecionar…</option>
-          {owners.map((p) => (
-            <option key={p.id} value={p.id}>{p.legalName}</option>
-          ))}
-        </Select>
+      <FormField label="Proprietário" htmlFor="nr-owner" required helper="Busque pelo nome ou CPF/CNPJ">
+        <PersonPicker
+          id="nr-owner"
+          personId={form.ownerPersonId}
+          value={ownerName}
+          onSelect={({ name, personId }) => { setOwnerName(personId ? name : ""); setForm((prev) => ({ ...prev, ownerPersonId: personId || "", propertyId: "", contractId: "", sourceEntryIds: [] })); }}
+        />
       </FormField>
       <FormField label="Imóvel" htmlFor="nr-property" required>
         <Select id="nr-property" value={form.propertyId} onChange={(e) => setForm((prev) => ({ ...prev, propertyId: e.target.value, contractId: "", sourceEntryIds: [] }))}>

@@ -333,60 +333,76 @@
   letter-spacing: var(--tracking-wider);
 }
 
-/* Galeria de mídia — carrossel paginado, 4 itens por vez em uma única linha */
-.mediaCarousel {
+/* Galeria de mídia — uma foto grande + tira de miniaturas clicáveis */
+.gallery {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-.mediaCarouselNav {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-  background: var(--color-canvas-raised);
-  color: var(--color-ink-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: color var(--duration-base) var(--ease-out-expo), border-color var(--duration-base) var(--ease-out-expo);
-}
-
-.mediaCarouselNav:hover:not(:disabled) { color: var(--color-brand); border-color: var(--color-brand-border); }
-.mediaCarouselNav:disabled { opacity: 0.35; cursor: not-allowed; }
-.mediaCarouselNavIconPrev { transform: rotate(180deg); }
-
-@media (prefers-reduced-motion: reduce) {
-  .mediaCarouselNav { transition: none; }
-}
-
-.mediaGrid {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-3);
-}
-
-@media (max-width: 700px) {
-  .mediaGrid { grid-template-columns: repeat(2, 1fr); }
-}
-
-@media (max-width: 420px) {
-  .mediaGrid { grid-template-columns: 1fr; }
-}
-
-.mediaTile {
+.galleryMain {
   position: relative;
+  width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-text-inverse);
   cursor: pointer;
+}
+
+.galleryExpand {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.galleryThumbs {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+
+.galleryThumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 2px solid transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-inverse);
+  opacity: 0.7;
+  transition: opacity var(--duration-base) var(--ease-out-expo), border-color var(--duration-base) var(--ease-out-expo);
+}
+
+.galleryThumb:hover { opacity: 1; }
+
+.galleryThumbActive {
+  opacity: 1;
+  border-color: var(--color-brand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galleryThumb { transition: none; }
 }
 
 .mediaBadge {
@@ -400,20 +416,6 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: var(--tracking-wider);
-}
-
-.mediaLabel {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 2px var(--space-2);
-  font-size: 10px;
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.6), transparent);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
 }
 
 /* Localização */
@@ -513,7 +515,8 @@
 .miniBanner {
   position: relative;
   width: auto;
-  height: 160px;
+  aspect-ratio: 1 / 1;
+  height: auto;
   margin: var(--space-4) var(--space-5) 0;
   display: flex;
   align-items: center;
@@ -694,6 +697,8 @@
 }
 
 .galleryThumb {
+  position: relative;
+  overflow: hidden;
   width: 52px;
   height: 52px;
   border-radius: var(--radius-md);
@@ -723,3 +728,17 @@
 @media (prefers-reduced-motion: reduce) {
   .galleryClose, .galleryNav, .galleryThumb { transition: none; }
 }
+
+.locationHint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-5) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-body-sm);
+  color: var(--color-ink-muted);
+}
+.locationHint span { flex: 1; min-width: 160px; }

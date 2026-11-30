@@ -49,13 +49,16 @@ test("m9d850 menu e tela exigem a mesma permissão: cada filho do menu herda a d
     }
   }
   const ler = (rel) => readFileSync(new URL(`../app/painel/financeiro/${rel}`, import.meta.url), "utf8");
-  for (const rel of ["lancamentos/page.js", "contas-bancarias/page.js"]) {
-    const fonte = ler(rel);
-    const carga = fonte.slice(fonte.indexOf("Promise.all(["), fonte.indexOf("Promise.all([") + 700);
-    assert.match(carga, /listPeople\(\)\.catch\(lookupFallback/, `${rel}: pessoas é apoio`);
-  }
-  assert.match(ler("lancamentos/page.js"), /listBankAccounts\(\)\.catch\(lookupFallback/);
-  assert.match(ler("lancamentos/page.js"), /listCostCenters\(\)\.catch\(lookupFallback/);
+  // PERF: contas-bancarias não baixa mais a base inteira de pessoas — resolve só os nomes dos donos das
+  // contas (getPeopleNames), mas segue sendo APOIO com degradação graciosa (lookupFallback).
+  const contas = ler("contas-bancarias/page.js");
+  assert.match(contas, /getPeopleNames\([^)]*\)\.catch\(lookupFallback\("as pessoas"/, "contas-bancarias: nomes de pessoas é apoio");
+  // PERF: lançamentos não baixa mais a base inteira de pessoas — resolve só os nomes dos donos das
+  // contas (getPeopleNames), mas segue sendo APOIO com degradação graciosa (lookupFallback).
+  const lanc = ler("lancamentos/page.js");
+  assert.match(lanc, /getPeopleNames\([^)]*\)\.catch\(lookupFallback\("as pessoas"/, "lancamentos: nomes de pessoas é apoio");
+  assert.match(lanc, /listBankAccounts\(\)\.catch\(lookupFallback/);
+  assert.match(lanc, /listCostCenters\(\)\.catch\(lookupFallback/);
 });
 
 test("m9d850 Saúde Geral usa o estado comum de falta de permissão como os demais painéis (sem alerta próprio)", () => {

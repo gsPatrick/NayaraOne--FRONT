@@ -12,8 +12,8 @@ import Alert from "@/components/molecules/Alert/Alert";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { UI_STATE } from "@/lib/asyncState/states";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
-import { listProperties } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
+import { getPeopleCards } from "@/lib/api/people";
 import { listProjects } from "@/lib/api/construction";
 import { createContract, addContractParty, listContracts, listContractTemplates, getContractTemplate, renderContractTemplate, createContractVersion } from "@/lib/api/legal";
 import { CONTRACT_TYPE_LABELS, CONTRACT_TYPE_CREATE_OPTIONS, LINKED_CONTRACT_TYPES } from "@/lib/labels/juridico";
@@ -32,7 +32,6 @@ const toPreview = (r) => ({ included: r.clauses || [], excluded: r.excludedClaus
 export default function NovoContratoPage() {
   const router = useRouter();
   const [properties, setProperties] = useState([]);
-  const [people, setPeople] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [contracts, setContracts] = useState([]);
   const [actionError, setActionError] = useState("");
@@ -81,10 +80,9 @@ export default function NovoContratoPage() {
 
   // M9-D940: carregando, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   const loadQuery = useAsyncState(() => {
-    return Promise.all([listProperties(), listPeople(), listContractTemplates(), listContracts()])
-      .then(([propertiesRes, peopleRes, templatesRes, contractsRes]) => {
+    return Promise.all([listPropertiesLean(), listContractTemplates(), listContracts()])
+      .then(([propertiesRes, templatesRes, contractsRes]) => {
         setProperties(propertiesRes || []);
-        setPeople(peopleRes || []);
         setTemplates(templatesRes || []);
         setContracts((contractsRes || []).filter((c) => !LINKED_CONTRACT_TYPES.includes(c.contractType)));
         setForm((prev) => ({ ...prev, propertyId: prev.propertyId || propertiesRes?.[0]?.id || "" }));
@@ -120,9 +118,13 @@ export default function NovoContratoPage() {
     return (e) => setDateErrors((prev) => ({ ...prev, [field]: isDateInputInvalid(e.target.validity) }));
   }
 
-  function getKnownVariables() {
+  // As partes guardam só personId + nome (PersonPicker). O documento/CPF de cada parte, usado nas
+  // variáveis do modelo (doc_locador/doc_locatario), é buscado sob demanda por getPeopleCards —
+  // sem baixar toda a base de contatos.
+  async function getKnownVariables() {
     const property = properties.find((p) => p.id === form.propertyId);
-    return buildKnownVariables({ parties, people, property, form });
+    const cards = await getPeopleCards(parties.map((p) => p.personId));
+    return buildKnownVariables({ parties, people: Object.values(cards), property, form });
   }
 
   // Dados do contrato em criação, enviados só para o servidor DERIVAR o contexto das cláusulas
@@ -148,7 +150,7 @@ export default function NovoContratoPage() {
     if (form.templateId && pendingPlaceholders === null) {
       setCheckingTemplate(true);
       try {
-        const known = getKnownVariables();
+        const known = await getKnownVariables();
         // Só a versão PUBLICADA do modelo gera contrato (409 LEGAL_TEMPLATE_NOT_PUBLISHED): confere antes de criar nada.
         const detail = await getContractTemplate(form.templateId);
         if (!detail || !detail.publishedVersion) {
@@ -199,7 +201,7 @@ export default function NovoContratoPage() {
       // F01: a versão é montada pelo SERVIDOR a partir do modelo, das condições aprovadas e dos
       // dados reais do contrato recém-criado — o front manda só as variáveis de preenchimento.
       if (form.templateId) {
-        const variables = { ...getKnownVariables(), ...placeholderValues };
+        const variables = { ...(await getKnownVariables()), ...placeholderValues };
         await createContractVersion(contract.id, {
           templateId: form.templateId,
           variables,
@@ -339,7 +341,6 @@ export default function NovoContratoPage() {
         </Card>
 
         <PartiesEditor
-          people={people}
           parties={parties}
           onChange={(next) => { setParties(next); resetTemplateCheck(); }}
           subtitle={isLinked ? "Opcional — as partes vêm do contrato principal; inclua quem assina este termo/aditivo" : "Adicione ao menos uma parte (ex.: locador e locatário, ou comprador e vendedor) e, se houver, o procurador"}
@@ -368,7 +369,7 @@ export default function NovoContratoPage() {
           <ClausePreviewCard
             preview={clausePreview}
             draftPreview={draftPreview}
-            onShowDraft={() => renderContractTemplate(form.templateId, getKnownVariables(), { draftContract: getDraftContract(), draft: true }).then((r) => setDraftPreview(toPreview(r))).catch((err) => setActionError(legalErrorMessage(err, "Não foi possível pré-visualizar o rascunho do modelo.")))}
+            onShowDraft={() => getKnownVariables().then((known) => renderContractTemplate(form.templateId, known, { draftContract: getDraftContract(), draft: true })).then((r) => setDraftPreview(toPreview(r))).catch((err) => setActionError(legalErrorMessage(err, "Não foi possível pré-visualizar o rascunho do modelo.")))}
             onHideDraft={() => setDraftPreview(null)}
           />
         ) : null}

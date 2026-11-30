@@ -25,7 +25,7 @@ import { COMPANY_STATUS_LABELS, UNIT_STATUS_LABELS } from "@/lib/mock/companies"
 import { ROLE_TONE } from "@/lib/mock/users";
 import { AVAILABILITY_STATUS_LABELS } from "@/lib/mock/properties";
 import { apiFetch } from "@/lib/api/client";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { formatDate, formatBRL } from "@/lib/format";
 import styles from "./page.module.css";
 
@@ -72,7 +72,7 @@ export default function CompanyDetailPage({ params }) {
         apiFetch("/units"),
         apiFetch("/users"),
         apiFetch("/memberships"),
-        listProperties(),
+        listPropertiesLean(),
       ])
         .then(([apiCompany, apiUnits, apiUsers, apiMemberships, properties]) => {
           setCompany({

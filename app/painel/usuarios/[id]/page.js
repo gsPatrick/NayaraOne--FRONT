@@ -19,7 +19,7 @@ import MfaVerifyModal from "@/components/organisms/MfaVerifyModal/MfaVerifyModal
 import MfaSetupRequiredNotice from "@/components/molecules/MfaSetupRequiredNotice/MfaSetupRequiredNotice";
 import { isMfaSetupRequired } from "@/lib/errors/mfaSetup";
 import { apiFetch } from "@/lib/api/client";
-import { listProperties } from "@/lib/api/properties";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { listRoles } from "@/lib/api/roles";
 import { formatDateTime, formatBRL } from "@/lib/format";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
@@ -78,7 +78,7 @@ export default function UserDetailPage({ params }) {
         apiFetch(`/users/${params.id}`),
         apiFetch(`/memberships?userId=${params.id}`),
         listRoles(),
-        listProperties().catch(lookupFallback("os imóveis")),
+        listPropertiesLean().catch(lookupFallback("os imóveis")),
       ]);
       if (isLatest()) {
         setUser(apiUser);

@@ -13,7 +13,7 @@ import StickyActionBar from "@/components/organisms/StickyActionBar/StickyAction
 import ContractsNavMenu from "@/components/molecules/ContractsNavMenu/ContractsNavMenu";
 import RowActions from "@/components/molecules/RowActions/RowActions";
 import Pagination from "@/components/molecules/Pagination/Pagination";
-import { listPeople } from "@/lib/api/people";
+import { getPeopleNames } from "@/lib/api/people";
 import { listKeyDeliveries, listContracts } from "@/lib/api/legal";
 import { KEY_DELIVERY_STATUS_LABELS, KEY_DELIVERY_STATUS_TONE, KEY_DELIVERY_TERM_TYPE_LABELS } from "@/lib/labels/juridico";
 import { useHasPermission } from "@/lib/rbac/useHasPermission";
@@ -34,16 +34,16 @@ export default function EntregaChavesPage() {
 
   // M9-D940: carregando, vazio, erro com "tentar de novo", 403 e offline vêm do padrão único de estados.
   const query = useAsyncState(async () => {
-    const [deliveriesRes, contractsRes, peopleRes] = await Promise.all([listKeyDeliveries(), listContracts(), listPeople()]);
-    return { deliveries: deliveriesRes || [], contracts: contractsRes || [], people: peopleRes || [] };
+    const [deliveriesRes, contractsRes] = await Promise.all([listKeyDeliveries(), listContracts()]);
+    const deliveries = deliveriesRes || [];
+    // PERF: em vez de baixar toda a base de pessoas (~30s), resolvemos só o mapa id→nome das pessoas
+    // que receberam as chaves nas entregas listadas.
+    const peopleNames = await getPeopleNames(deliveries.map((d) => d.deliveredToPersonId)).catch(() => ({}));
+    return { deliveries, contracts: contractsRes || [], peopleNames };
   }, { key: "contratos-entrega-chaves", isEmpty: (d) => !d || d.deliveries.length === 0 });
   const deliveries = query.data?.deliveries || [];
   const contracts = query.data?.contracts || [];
-  const people = query.data?.people || [];
-
-  function personOf(id) {
-    return people.find((p) => p.id === id) || null;
-  }
+  const peopleNames = query.data?.peopleNames || {};
 
   function contractOf(id) {
     return contracts.find((c) => c.id === id) || null;
@@ -76,12 +76,11 @@ export default function EntregaChavesPage() {
         <div className={styles.list}>
           {pageItems.map((delivery) => {
             const contract = contractOf(delivery.contractId);
-            const person = personOf(delivery.deliveredToPersonId);
             return (
               <div key={delivery.id} className={styles.row}>
                 <div className={styles.rowInfo}>
                   <span className={styles.rowTitle}>{contract ? formatContractLabel(contract) : "Contrato não encontrado"}</span>
-                  <span className={styles.rowSub}>{KEY_DELIVERY_TERM_TYPE_LABELS[delivery.termType] || KEY_DELIVERY_TERM_TYPE_LABELS.KEY_DELIVERY} · para {person?.legalName || "pessoa não encontrada"}{delivery.deliveredAt ? ` · entregue em ${formatDateTime(delivery.deliveredAt)}` : ""}</span>
+                  <span className={styles.rowSub}>{KEY_DELIVERY_TERM_TYPE_LABELS[delivery.termType] || KEY_DELIVERY_TERM_TYPE_LABELS.KEY_DELIVERY} · para {peopleNames[delivery.deliveredToPersonId] || "pessoa não encontrada"}{delivery.deliveredAt ? ` · entregue em ${formatDateTime(delivery.deliveredAt)}` : ""}</span>
                 </div>
                 <div className={styles.rowRight}>
                   <Badge tone={KEY_DELIVERY_STATUS_TONE[delivery.status]}>{KEY_DELIVERY_STATUS_LABELS[delivery.status] || "Situação não identificada"}</Badge>

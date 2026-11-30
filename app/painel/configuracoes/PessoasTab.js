@@ -2,13 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Input from "@/components/atoms/Input/Input";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
-import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
+import SettingField from "./SettingField";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { invalidateAsyncCache, useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listSettings, updateSetting } from "@/lib/api/settings";
@@ -55,7 +52,6 @@ export function pessoasApiValue(field, raw) {
 export default function PessoasTab() {
   const [values, setValues] = useState(() => formFrom(null));
   const [original, setOriginal] = useState(null);
-  const [touched, setTouched] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -111,34 +107,6 @@ export default function PessoasTab() {
     );
   }
 
-  function renderField(field) {
-    const id = `pessoas-${field.key.replace(/\./g, "-")}`;
-    if (field.type === "boolean") {
-      return (
-        <div key={field.key}>
-          <Checkbox id={id} label={field.label} checked={Boolean(values[field.key])} onChange={(e) => handleChange(field.key, e.target.checked)} />
-          <p>{field.helper}</p>
-        </div>
-      );
-    }
-    const message = touched[field.key] ? pessoasFieldError(field, values[field.key]) : null;
-    const range = field.type === "integer" ? ` ${integerRangeText(field)}` : field.type === "decimal" ? ` ${decimalRangeText(field)}` : "";
-    const commonProps = {
-      id,
-      value: String(values[field.key] ?? ""),
-      error: Boolean(message),
-      onChange: (e) => handleChange(field.key, e.target.value),
-      onBlur: () => setTouched((prev) => ({ ...prev, [field.key]: true })),
-    };
-    return (
-      <div key={field.key} className={field.type === "text" ? "formGridFull" : undefined}>
-        <FormField label={field.label} htmlFor={id} helper={`${field.helper}${range}`} error={message || undefined}>
-          {field.type === "text" ? <Input {...commonProps} /> : <DecimalInput {...commonProps} maxDecimals={field.type === "integer" ? 0 : field.maxDecimals} />}
-        </FormField>
-      </div>
-    );
-  }
-
   return (
     <Card
       title="Pessoas"
@@ -157,7 +125,26 @@ export default function PessoasTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>{group.fields.map(renderField)}</div>
+              <div className={styles.settingsList}>
+                {group.fields.map((field) => {
+                  const id = `pessoas-${field.key.replace(/\./g, "-")}`;
+                  const isNum = ["integer", "decimal", "number"].includes(field.type);
+                  const range = field.type === "integer" ? integerRangeText(field) : (field.type === "decimal" ? decimalRangeText(field) : "");
+                  const helper = [field.helper, range].filter(Boolean).join(" ");
+                  const message = isNum ? pessoasFieldError(field, values[field.key]) : null;
+                  return (
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={helper}
+                      error={message}
+                      onChange={(v) => handleChange(field.key, v)}
+                    />
+                  );
+                })}
+              </div>
             </div>
           ))}
         </div>

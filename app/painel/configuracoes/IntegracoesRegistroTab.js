@@ -2,15 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Input from "@/components/atoms/Input/Input";
-import Select from "@/components/atoms/Select/Select";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import Spinner from "@/components/atoms/Spinner/Spinner";
+import SettingField from "./SettingField";
 import { listSettings, updateSetting } from "@/lib/api/settings";
 import { toNumber } from "@/lib/format";
+import { integerRangeText } from "./settingsFormat";
 import { buildLabelMap, isMfaSettingError, isSettingForbidden, labelSettingError, mfaSettingMessage } from "@/lib/settings/errorLabel";
 import styles from "./page.module.css";
 import { INTEGRACOES_SEGURANCA_GROUPS } from "./integracoesSegurancaGroups";
@@ -351,37 +349,20 @@ export default function IntegracoesRegistroTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>
+              <div className={styles.settingsList}>
                 {group.fields.map((field) => {
                   const id = `integracao-registro-${field.key}`;
-                  if (field.type === "boolean") {
-                    return (
-                      <Checkbox
-                        key={field.key}
-                        id={id}
-                        label={field.label}
-                        checked={Boolean(values[field.key])}
-                        onChange={(e) => handleChange(field.key, e.target.checked)}
-                      />
-                    );
-                  }
-                  if (field.type === "enum") {
-                    return (
-                      <div key={field.key} className="formGridFull">
-                        <FormField label={field.label} htmlFor={id} helper={field.helper}>
-                          <Select id={id} value={values[field.key]} onChange={(e) => handleChange(field.key, e.target.value)}>
-                            {field.options.map((option) => (
-                              <option key={option.value} value={option.value}>{option.label}</option>
-                            ))}
-                          </Select>
-                        </FormField>
-                      </div>
-                    );
-                  }
+                  const range = field.type === "integer" ? integerRangeText(field) : "";
+                  const helper = [field.helper, range].filter(Boolean).join(" ");
                   return (
-                    <FormField key={field.key} label={field.label} htmlFor={id} helper={field.helper}>
-                      <Input id={id} inputMode={field.type === "text" ? "text" : "numeric"} value={values[field.key] ?? ""} onChange={(e) => handleChange(field.key, e.target.value)} />
-                    </FormField>
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={helper}
+                      onChange={(v) => handleChange(field.key, v)}
+                    />
                   );
                 })}
               </div>

@@ -29,7 +29,7 @@ import { IA_CONVERSA_GROUPS } from "./iaConversaGroups";
 import { IA_COMERCIAL_GROUPS } from "./iaComercialGroups";
 import { IA_COMERCIAL_CAPACIDADES_GROUPS } from "./iaComercialCapacidadesGroups";
 import { IA_COMERCIAL_SENSIVEL_GROUPS } from "./iaComercialSensivelGroups";
-import IaNayField from "./IaNayField";
+import SettingField from "./SettingField";
 import { IA_OBSERVABILIDADE_GROUPS } from "./iaObservabilidadeGroups";
 import { isMfaSettingError, isSettingForbidden, mfaSettingMessage } from "@/lib/settings/errorLabel";
 
@@ -518,12 +518,20 @@ export default function IaNayTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>
-                {group.fields.map((field) => (
-                  <div key={field.key}>
-                    <IaNayField field={field} value={values[field.key]} onChange={(next) => setValues((prev) => ({ ...prev, [field.key]: next }))} />
-                  </div>
-                ))}
+              <div className={styles.settingsList}>
+                {group.fields.map((field) => {
+                  const id = `ia-nay-${field.key}`;
+                  return (
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={field.helper}
+                      onChange={(next) => setValues((prev) => ({ ...prev, [field.key]: next }))}
+                    />
+                  );
+                })}
               </div>
             </div>
           ))}

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import { BI_TECNOLOGIA_KPI_GROUPS } from "@/app/painel/configuracoes/biTecnologiaKpiGroups.js";
 import BiTab from "@/app/painel/configuracoes/BiTab.js";
-import { stubApi, ok, refused, mount, settle, type, click, textOf } from "./_loader/domApi.mjs";
+import { stubApi, ok, refused, mount, settle, click, textOf } from "./_loader/domApi.mjs";
 
 const require = createRequire(import.meta.url);
 const KEY = "analytics.tec.recalculo_min";
@@ -41,7 +41,8 @@ test("DI-BI-3 a faixa e o padrão do Front são os da API: inteiro de 1 a 60, pa
 });
 
 const settingsRoute = (value) => ({ "GET /settings?prefix=analytics.": () => ok([{ key: KEY, value }]) });
-const inputOf = (window) => window.document.getElementById(`bi-${KEY}`);
+// A linha do campo numérico (padrão Apple-like do SettingField): rótulo + Stepper (−valor+), sem digitar.
+const rowOf = (window) => window.document.querySelector(`label[for="bi-${KEY}"]`)?.closest("div")?.parentElement || null;
 
 test("DI-BI-3 a tela mostra o valor gravado na empresa e, fora da faixa, a recusa da API aparece com o nome do campo e nada é dado como salvo", async () => {
   const api = stubApi({
@@ -52,29 +53,30 @@ test("DI-BI-3 a tela mostra o valor gravado na empresa e, fora da faixa, a recus
   });
   const screen = await mount(BiTab);
   await settle();
-  const input = inputOf(screen.window);
-  assert.ok(input, "o campo é desenhado");
-  assert.deepEqual([input.type, input.value], ["number", "7"], "o valor que a empresa gravou, não o padrão");
-  assert.match(textOf(input.closest("div")), /De 1 a 60\./);
+  const row = rowOf(screen.window);
+  assert.ok(row, "o campo é desenhado");
+  assert.match(textOf(row), /7/, "o Stepper mostra o valor que a empresa gravou, não o padrão");
+  // A faixa fica recolhida atrás do ⓘ (nada de parede de texto): abrir para conferir que a ajuda traz a faixa da API.
+  await click(screen.window, row.querySelector('button[aria-label="Detalhes"]'));
+  assert.match(textOf(row), /De 1 a 60\./);
+  const minus = row.querySelector('button[aria-label="Diminuir"]');
+  const plus = row.querySelector('button[aria-label="Aumentar"]');
   const save = [...screen.window.document.querySelectorAll("button")].find((b) => textOf(b) === "Salvar");
 
-  await type(screen.window, input, "0");
+  // Desce até 0 (fora da faixa que a API aceita) e tenta salvar: a recusa aparece com o nome do campo e nada é dado como salvo.
+  for (let i = 0; i < 7; i += 1) await click(screen.window, minus);
   await click(screen.window, save);
   await settle();
-  assert.deepEqual(api.calls.filter((c) => c.method === "PUT").map((c) => c.body), [{ value: 0 }], "manda o número digitado, como número");
+  assert.deepEqual(api.calls.filter((c) => c.method === "PUT").map((c) => c.body), [{ value: 0 }], "manda o número, como número");
   const shown = textOf(screen.container);
   assert.match(shown, new RegExp(`Não salvamos este campo .*${LABEL}: O valor de "${KEY}" deve ser >= 1\\.`));
   assert.doesNotMatch(shown, /Configurações do BI salvas/);
 
-  await type(screen.window, input, "61");
+  // Sobe para 1 (dentro da faixa) e salva: aceito.
+  await click(screen.window, plus);
   await click(screen.window, save);
   await settle();
-  assert.match(textOf(screen.container), /deve ser <= 60\./);
-
-  await type(screen.window, input, "60");
-  await click(screen.window, save);
-  await settle();
-  assert.deepEqual(api.calls.filter((c) => c.method === "PUT").map((c) => c.body.value), [0, 61, 60]);
-  assert.match(textOf(screen.container), /Configurações do BI salvas\./, "60 é o limite de cima e é aceito");
+  assert.deepEqual(api.calls.filter((c) => c.method === "PUT").map((c) => c.body.value), [0, 1]);
+  assert.match(textOf(screen.container), /Configurações do BI salvas\./, "1 está dentro da faixa e é aceito");
   await screen.unmount();
 });

@@ -21,8 +21,20 @@
   gap: var(--space-1);
   min-width: 0;
 }
+.thumb,
+.thumbPlaceholder {
+  flex-shrink: 0;
+  width: 64px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+}
+
 .name {
   font-weight: 600;
+  font-size: var(--text-body-sm);
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
@@ -35,6 +47,13 @@
   gap: var(--space-2);
   flex-shrink: 0;
 }
+.selectedBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.selectedBar > :last-child { margin-left: auto; }
 .form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -37,8 +37,8 @@ import {
 import CrmNavMenu from "@/components/molecules/CrmNavMenu/CrmNavMenu";
 import OpportunityFinancingStatus from "@/components/molecules/OpportunityFinancingStatus/OpportunityFinancingStatus";
 import { financingTimelineLabel } from "@/lib/crm/financingSnapshot";
-import { listProperties } from "@/lib/api/properties";
-import { listPeople } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
+import { getPeopleNames } from "@/lib/api/people";
 import { apiFetch } from "@/lib/api/client";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { useHasPermission } from "@/lib/rbac/useHasPermission";
@@ -64,7 +64,9 @@ const TASK_PRIORITY_LABELS = { LOW: "Baixa", NORMAL: "Normal", HIGH: "Alta", URG
 
 export default function CrmPage() {
   const [opportunities, setOpportunities] = useState([]);
-  const [people, setPeople] = useState([]);
+  // PERF: em vez de baixar toda a base de pessoas (~30s), guardamos só o mapa id→nome das pessoas
+  // citadas nas oportunidades do funil.
+  const [peopleNames, setPeopleNames] = useState({});
   const [properties, setProperties] = useState([]);
   const [users, setUsers] = useState([]);
   const [stages, setStages] = useState(STAGES);
@@ -75,7 +77,7 @@ export default function CrmPage() {
   const [reasonPrompt, setReasonPrompt] = useState(null); // { itemId, stageKey } | null
   const [reasonOptions, setReasonOptions] = useState({ ganho: [], perdido: [] });
 
-  const personName = (id) => people.find((p) => p.id === id)?.legalName || "Sem pessoa vinculada";
+  const personName = (id) => peopleNames[id] || "Sem pessoa vinculada";
   const propertyName = (id) => properties.find((p) => p.id === id)?.name || "Sem imóvel vinculado";
   const repName = (id) => users.find((u) => u.id === id)?.name || "Sem responsável definido";
 
@@ -86,10 +88,13 @@ export default function CrmPage() {
   const funnelQuery = useAsyncState(
     async () => {
       const isLatest = latestLoad.begin();
-      const [opps, apiPeople, apiProperties, apiUsers, catalog] = await Promise.all([listOpportunities(), listPeople(), listProperties(), apiFetch("/users?status=ACTIVE"), listOutcomeReasons()]);
+      const [opps, apiProperties, apiUsers, catalog] = await Promise.all([listOpportunities(), listPropertiesLean(), apiFetch("/users?status=ACTIVE"), listOutcomeReasons()]);
       if (!isLatest()) return { opportunities: opps }; // recarga mais nova já em andamento: não aplica dado velho
+      // PERF: resolve só os nomes das pessoas citadas no funil (não a base inteira).
+      const names = await getPeopleNames((opps || []).map((o) => o.personId)).catch(() => ({}));
+      if (!isLatest()) return { opportunities: opps };
       setOpportunities(opps);
-      setPeople(apiPeople || []);
+      setPeopleNames(names || {});
       setProperties(apiProperties);
       setUsers(apiUsers || []);
       setReasonOptions(toReasonOptions(catalog));

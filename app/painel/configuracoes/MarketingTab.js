@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Input from "@/components/atoms/Input/Input";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import Spinner from "@/components/atoms/Spinner/Spinner";
+import SettingField from "./SettingField";
+import { integerRangeText, decimalRangeText } from "./settingsFormat";
 import { listSettings, updateSetting } from "@/lib/api/settings";
 import { toNumber } from "@/lib/format";
 import { buildLabelMap, labelSettingError } from "@/lib/settings/errorLabel";
@@ -300,25 +299,24 @@ export default function MarketingTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>
-                {group.fields.map((field) => (field.type === "boolean" ? (
-                  <Checkbox
-                    key={field.key}
-                    id={`mkt-${field.key}`}
-                    label={field.label}
-                    checked={Boolean(values[field.key])}
-                    onChange={(e) => handleChange(field.key, e.target.checked)}
-                  />
-                ) : (
-                  <FormField key={field.key} label={field.label} htmlFor={`mkt-${field.key}`} helper={field.helper} error={fieldErrors[field.key]}>
-                    <Input
-                      id={`mkt-${field.key}`}
-                      inputMode={field.type === "integer" ? "numeric" : undefined}
-                      value={values[field.key] ?? ""}
-                      onChange={(e) => handleChange(field.key, e.target.value)}
+              <div className={styles.settingsList}>
+                {group.fields.map((field) => {
+                  const id = `mkt-${field.key}`;
+                  const hasRange = typeof field.min === "number" || typeof field.max === "number";
+                  const range = hasRange ? (field.type === "integer" ? integerRangeText(field) : (field.type === "decimal" ? decimalRangeText(field) : "")) : "";
+                  const helper = [field.helper, range].filter(Boolean).join(" ");
+                  return (
+                    <SettingField
+                      key={field.key}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={helper}
+                      error={fieldErrors[field.key]}
+                      onChange={(v) => handleChange(field.key, v)}
                     />
-                  </FormField>
-                )))}
+                  );
+                })}
               </div>
             </div>
           ))}

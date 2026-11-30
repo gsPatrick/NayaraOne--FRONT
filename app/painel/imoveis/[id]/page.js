@@ -42,7 +42,7 @@ import {
   listOccurrences,
   createOccurrence,
   listPriceHistory,
-  listProperties,
+  listPropertiesLean,
   createOffer,
 } from "@/lib/api/properties";
 import { getPerson } from "@/lib/api/people";
@@ -101,60 +101,80 @@ export default function PropertyDetailPage({ params }) {
   const [mediaIndex, setMediaIndex] = useState(0);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
-  const [galleryPage, setGalleryPage] = useState(0);
 
   // M9-D850: a ficha carrega pelo padrão de estados (carregando, 403, sem conexão, tentar de novo); 404 mostra "Imóvel não encontrado".
-  const latest = useRef(createLatestGuard()).current;
   const propertyQuery = useAsyncState(
     async () => {
-    const isLatest = latest.begin(); // troca rápida de id: só a resposta mais recente grava o estado
-    const [apiProperty, occurrences, priceHistory, allProperties] = await Promise.all([
-      getProperty(params.id),
-      listOccurrences(params.id).catch(lookupFallback("as ocorrências do imóvel")),
-      listPriceHistory(params.id).catch(lookupFallback("o histórico de preços")),
-      listProperties().catch(lookupFallback("os imóveis")),
-    ]);
-        if (!apiProperty) return null;
+      const [apiProperty, occurrences, priceHistory] = await Promise.all([
+        getProperty(params.id),
+        listOccurrences(params.id).catch(lookupFallback("as ocorrências do imóvel")),
+        listPriceHistory(params.id).catch(lookupFallback("o histórico de preços")),
+      ]);
+      if (!apiProperty) return null;
 
-        // BUG REAL CORRIGIDO (auditoria Claude Browser, rodada final, 13/10/2026): o cartão
-        // "Proprietários" aparecia com nome e avatar vazios — `getPerson` (mapPerson) devolve
-        // o nome no campo `legalName`, não `name` (que nunca existiu no objeto retornado pela
-        // API mapeada), então `person?.name` sempre resolvia para string vazia.
-        const ownerNames = await Promise.all(
-          (apiProperty.owners || []).map((owner) =>
-            owner.personId
-              ? getPerson(owner.personId)
-                  .then((person) => person?.legalName || person?.preferredName || "")
-                  .catch(() => "")
-              : Promise.resolve("")
-          )
-        );
+      // BUG REAL CORRIGIDO (auditoria Claude Browser, rodada final, 13/10/2026): o cartão
+      // "Proprietários" aparecia com nome e avatar vazios — `getPerson` (mapPerson) devolve
+      // o nome no campo `legalName`, não `name` (que nunca existiu no objeto retornado pela
+      // API mapeada), então `person?.name` sempre resolvia para string vazia.
+      const ownerNames = await Promise.all(
+        (apiProperty.owners || []).map((owner) =>
+          owner.personId
+            ? getPerson(owner.personId)
+                .then((person) => person?.legalName || person?.preferredName || "")
+                .catch(() => "")
+            : Promise.resolve("")
+        )
+      );
 
-        const counts = {};
-        for (const p of allProperties) {
-          for (const o of p.owners || []) {
-            if (!o.personId) continue;
-            counts[o.personId] = (counts[o.personId] || 0) + 1;
-          }
-        }
-        if (!isLatest()) return apiProperty;
-        setOwnedByCount(counts);
-
-        setProperty({
-          ...apiProperty,
-          owners: apiProperty.owners.map((owner, i) => ({ ...owner, name: ownerNames[i] })),
-          internalOccurrences: occurrences.map((occ) => ({
-            id: occ.id,
-            type: occ.occurrenceType,
-            description: occ.description,
-            date: occ.createdAt,
-          })),
-          priceHistory,
-        });
-        return apiProperty;
+      // O fetcher apenas RETORNA os dados compostos (como as demais telas). Antes ele chamava
+      // setProperty() AQUI DENTRO: isso re-renderizava e re-disparava o load() do padrão de estados,
+      // criando um laço de re-busca — invisível em banco local, mas, contra o banco remoto (7-10s por
+      // ida), segurava a ficha em "Carregando imóvel…". A escrita no estado local vai para o useEffect abaixo.
+      return {
+        ...apiProperty,
+        owners: (apiProperty.owners || []).map((owner, i) => ({ ...owner, name: ownerNames[i] })),
+        internalOccurrences: occurrences.map((occ) => ({
+          id: occ.id,
+          type: occ.occurrenceType,
+          description: occ.description,
+          date: occ.createdAt,
+        })),
+        priceHistory,
+      };
     },
     { deps: [params.id], isEmpty: () => false }
   );
+
+  // Sincroniza a leitura para o estado local (que as ações da ficha mutam: publicar, adicionar mídia…),
+  // FORA do fetcher, para não re-disparar o load(). Só grava o resultado do id da rota atual.
+  useEffect(() => {
+    if (propertyQuery.data && String(propertyQuery.data.id) === String(params.id)) {
+      setProperty(propertyQuery.data);
+    }
+  }, [propertyQuery.data, params.id]);
+
+  // A contagem "N imóveis vinculados" por proprietário precisa varrer todos os imóveis. Carrega em
+  // SEGUNDO PLANO para não bloquear a ficha: contra banco remoto, listar tudo levava dezenas de
+  // segundos e segurava a tela em "Carregando imóvel…". A ficha aparece assim que o imóvel carrega;
+  // a contagem preenche depois (até lá cada proprietário mostra 0, sem erro).
+  useEffect(() => {
+    let alive = true;
+    listPropertiesLean()
+      .then((all) => {
+        if (!alive) return;
+        const counts = {};
+        for (const p of all || []) {
+          for (const o of p.owners || []) {
+            if (o.personId) counts[o.personId] = (counts[o.personId] || 0) + 1;
+          }
+        }
+        setOwnedByCount(counts);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   function handleCopyAddress() {
     const line = buildAddressLine(property.address);
@@ -392,6 +412,13 @@ export default function PropertyDetailPage({ params }) {
               <p className={styles.meta}>
                 {property.address?.neighborhood}, {property.address?.city} — {property.address?.state} · CEP {property.address?.zipCode}
               </p>
+              {property.address?.latitude == null || property.address?.longitude == null ? (
+                <div className={styles.locationHint}>
+                  <Icon name="mapPin" size={14} />
+                  <span>Sem ponto exato no mapa. Adicione a latitude/longitude para fixar a localização.</span>
+                  <Button size="sm" variant="secondary" onClick={() => setEditOpen(true)}>Adicionar localização</Button>
+                </div>
+              ) : null}
               <div className={styles.mapEmbed}>
                 <iframe
                   src={buildGoogleMapsEmbedUrl(property.address)}
@@ -545,75 +572,68 @@ export default function PropertyDetailPage({ params }) {
 
             <Card title="Galeria de mídia">
               {mediaCount > 0 ? (
-                (() => {
-                  const GALLERY_PAGE_SIZE = 4;
-                  const totalGalleryPages = Math.ceil(mediaCount / GALLERY_PAGE_SIZE);
-                  const galleryStart = galleryPage * GALLERY_PAGE_SIZE;
-                  const visibleMedia = property.media.slice(galleryStart, galleryStart + GALLERY_PAGE_SIZE);
-                  return (
-                    <div className={styles.mediaCarousel}>
-                      {totalGalleryPages > 1 ? (
+                <div className={styles.gallery}>
+                  <div
+                    className={styles.galleryMain}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setGalleryOpen(true)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setGalleryOpen(true);
+                      }
+                    }}
+                    aria-label="Ampliar mídia"
+                    style={{ background: GRADIENTS[Math.abs(hashCode(property.id + safeMediaIndex)) % GRADIENTS.length] }}
+                  >
+                    {property.media[safeMediaIndex].type !== "video" && /^https?:\/\//.test(property.media[safeMediaIndex].storageKey || "") ? (
+                      <img
+                        src={property.media[safeMediaIndex].storageKey}
+                        alt=""
+                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    ) : (
+                      <Icon name={property.media[safeMediaIndex].type === "video" ? "video" : "image"} size={28} />
+                    )}
+                    {property.media[safeMediaIndex].type === "video" ? <span className={styles.mediaBadge}>Vídeo</span> : null}
+                    <span className={styles.galleryExpand}><Icon name="search" size={14} /></span>
+                  </div>
+
+                  {mediaCount > 1 ? (
+                    <div className={styles.galleryThumbs}>
+                      {property.media.map((item, i) => (
                         <button
                           type="button"
-                          className={[styles.mediaCarouselNav, styles.mediaCarouselNavPrev].join(" ")}
-                          disabled={galleryPage === 0}
-                          onClick={() => setGalleryPage((p) => Math.max(0, p - 1))}
-                          aria-label="Fotos anteriores"
+                          key={`${item.type}-${i}`}
+                          className={[styles.galleryThumb, i === safeMediaIndex ? styles.galleryThumbActive : ""].filter(Boolean).join(" ")}
+                          onClick={() => setMediaIndex(i)}
+                          aria-label={`Ver mídia ${i + 1}`}
+                          aria-current={i === safeMediaIndex ? "true" : undefined}
+                          style={{ background: GRADIENTS[Math.abs(hashCode(property.id + i)) % GRADIENTS.length] }}
                         >
-                          <Icon name="chevronRight" size={16} className={styles.mediaCarouselNavIconPrev} />
+                          {item.type !== "video" && /^https?:\/\//.test(item.storageKey || "") ? (
+                            <img
+                              src={item.storageKey}
+                              alt=""
+                              loading="lazy"
+                              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                            />
+                          ) : (
+                            <Icon name={item.type === "video" ? "video" : "image"} size={14} />
+                          )}
                         </button>
-                      ) : null}
-
-                      <div className={styles.mediaGrid}>
-                        {visibleMedia.map((item, i) => {
-                          const index = galleryStart + i;
-                          return (
-                            <div
-                              className={styles.mediaTile}
-                              key={`${item.type}-${index}`}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => {
-                                setMediaIndex(index);
-                                setGalleryOpen(true);
-                              }}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter" || event.key === " ") {
-                                  event.preventDefault();
-                                  setMediaIndex(index);
-                                  setGalleryOpen(true);
-                                }
-                              }}
-                              style={{ background: GRADIENTS[Math.abs(hashCode(property.id + index)) % GRADIENTS.length] }}
-                            >
-                              <Icon name={item.type === "video" ? "video" : "image"} size={20} />
-                              {item.type === "video" ? <span className={styles.mediaBadge}>Vídeo</span> : null}
-                              <span className={styles.mediaLabel}>{item.label}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {totalGalleryPages > 1 ? (
-                        <button
-                          type="button"
-                          className={[styles.mediaCarouselNav, styles.mediaCarouselNavNext].join(" ")}
-                          disabled={galleryPage === totalGalleryPages - 1}
-                          onClick={() => setGalleryPage((p) => Math.min(totalGalleryPages - 1, p + 1))}
-                          aria-label="Próximas fotos"
-                        >
-                          <Icon name="chevronRight" size={16} />
-                        </button>
-                      ) : null}
+                      ))}
                     </div>
-                  );
-                })()
+                  ) : null}
+                </div>
               ) : (
                 <EmptyState icon="image" title="Sem mídia" description="Nenhuma mídia cadastrada para este imóvel." />
               )}
               <PropertyMediaManager
                 propertyId={property.id}
                 media={property.media || []}
+                selected={property.media?.[safeMediaIndex]}
                 onAdded={(created) => setProperty((prev) => ({ ...prev, media: [...(prev.media || []), mapMedia(created)] }))}
                 onRemoved={(mediaId, result) =>
                   setProperty((prev) => ({
@@ -701,7 +721,15 @@ export default function PropertyDetailPage({ params }) {
                   aria-label="Ver galeria de mídia em tela cheia"
                   style={{ background: GRADIENTS[Math.abs(hashCode(property.id + safeMediaIndex)) % GRADIENTS.length] }}
                 >
-                  <Icon name={property.media[safeMediaIndex].type === "video" ? "video" : "image"} size={24} className={styles.miniBannerIcon} />
+                  {property.media[safeMediaIndex].type !== "video" && /^https?:\/\//.test(property.media[safeMediaIndex].storageKey || "") ? (
+                    <img
+                      src={property.media[safeMediaIndex].storageKey}
+                      alt={property.media[safeMediaIndex].label || ""}
+                      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  ) : (
+                    <Icon name={property.media[safeMediaIndex].type === "video" ? "video" : "image"} size={24} className={styles.miniBannerIcon} />
+                  )}
                   {property.media[safeMediaIndex].type === "video" ? (
                     <span className={styles.mediaBadge}>Vídeo</span>
                   ) : null}
@@ -726,7 +754,6 @@ export default function PropertyDetailPage({ params }) {
                     <Icon name="search" size={14} />
                   </span>
                 </div>
-                <p className={styles.miniBannerCaption}>{property.media[safeMediaIndex].label}</p>
                 <MediaQualityReview
                   propertyId={property.id}
                   media={property.media[safeMediaIndex]}
@@ -761,7 +788,15 @@ export default function PropertyDetailPage({ params }) {
                 className={styles.galleryMedia}
                 style={{ background: GRADIENTS[Math.abs(hashCode(property.id + safeMediaIndex)) % GRADIENTS.length] }}
               >
-                <Icon name={property.media[safeMediaIndex].type === "video" ? "video" : "image"} size={48} />
+                {property.media[safeMediaIndex].type !== "video" && /^https?:\/\//.test(property.media[safeMediaIndex].storageKey || "") ? (
+                  <img
+                    src={property.media[safeMediaIndex].storageKey}
+                    alt={property.media[safeMediaIndex].label || ""}
+                    style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                  />
+                ) : (
+                  <Icon name={property.media[safeMediaIndex].type === "video" ? "video" : "image"} size={48} />
+                )}
               </div>
 
               {mediaCount > 1 ? (
@@ -781,10 +816,14 @@ export default function PropertyDetailPage({ params }) {
                     key={`${item.type}-${index}`}
                     className={[styles.galleryThumb, index === mediaIndex ? styles.galleryThumbActive : ""].filter(Boolean).join(" ")}
                     onClick={() => setMediaIndex(index)}
-                    style={{ background: GRADIENTS[Math.abs(hashCode(property.id + index)) % GRADIENTS.length] }}
+                    style={{ overflow: "hidden", background: GRADIENTS[Math.abs(hashCode(property.id + index)) % GRADIENTS.length] }}
                     aria-label={item.label}
                   >
-                    <Icon name={item.type === "video" ? "video" : "image"} size={14} />
+                    {item.type !== "video" && /^https?:\/\//.test(item.storageKey || "") ? (
+                      <img src={item.storageKey} alt="" loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      <Icon name={item.type === "video" ? "video" : "image"} size={14} />
+                    )}
                   </button>
                 ))}
               </div>

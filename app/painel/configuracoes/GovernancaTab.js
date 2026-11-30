@@ -2,13 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Card from "@/components/molecules/Card/Card";
-import Input from "@/components/atoms/Input/Input";
-import Checkbox from "@/components/atoms/Checkbox/Checkbox";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import FormField from "@/components/molecules/FormField/FormField";
 import Spinner from "@/components/atoms/Spinner/Spinner";
-import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
+import SettingField from "./SettingField";
 import { toNumber } from "@/lib/format";
 import { listSettings, updateSetting } from "@/lib/api/settings";
 import { buildLabelMap, isMfaSettingError, isSettingForbidden, labelSettingError, mfaSettingMessage } from "@/lib/settings/errorLabel";
@@ -260,7 +257,6 @@ export default function GovernancaTab() {
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [success, setSuccess] = useState("");
-  const [touched, setTouched] = useState({}); // campos inteiros visitados: erro de faixa ao sair do campo (F16)
   const blocked = invalidChangedFields(ALL_FIELDS, values, original).length > 0;
 
   useEffect(() => {
@@ -359,37 +355,24 @@ export default function GovernancaTab() {
             <div key={group.title} className="formGridFull">
               <h3>{group.title}</h3>
               <p>{group.subtitle}</p>
-              <div className={styles.formGrid}>
-                {group.fields.map((field) =>
-                  field.type === "boolean" ? (
-                    <Checkbox
+              <div className={styles.settingsList}>
+                {group.fields.map((field) => {
+                  const id = `gov-${field.key}`;
+                  const range = field.type === "integer" ? integerRangeText(field) : "";
+                  const helper = [field.helper, range].filter(Boolean).join(" ");
+                  const message = field.type === "integer" ? integerFieldError(field, values[field.key]) : null;
+                  return (
+                    <SettingField
                       key={field.key}
-                      id={`gov-${field.key}`}
-                      label={field.label}
-                      checked={Boolean(values[field.key])}
-                      onChange={(e) => handleChange(field.key, e.target.checked)}
+                      id={id}
+                      field={field}
+                      value={values[field.key]}
+                      helper={helper}
+                      error={message}
+                      onChange={(v) => handleChange(field.key, v)}
                     />
-                  ) : field.type === "integer" ? (
-                    <FormField key={field.key} label={field.label} htmlFor={`gov-${field.key}`} helper={integerRangeText(field)} error={touched[field.key] ? integerFieldError(field, values[field.key]) : null}>
-                      <DecimalInput
-                        id={`gov-${field.key}`}
-                        maxDecimals={0}
-                        value={String(values[field.key] ?? "")}
-                        onChange={(e) => handleChange(field.key, e.target.value)}
-                        onBlur={() => setTouched((prev) => ({ ...prev, [field.key]: true }))}
-                        error={Boolean(touched[field.key] && integerFieldError(field, values[field.key]))}
-                      />
-                    </FormField>
-                  ) : (
-                    <FormField key={field.key} label={field.label} htmlFor={`gov-${field.key}`} helper={field.helper}>
-                      <Input
-                        id={`gov-${field.key}`}
-                        value={values[field.key] ?? ""}
-                        onChange={(e) => handleChange(field.key, e.target.value)}
-                      />
-                    </FormField>
-                  )
-                )}
+                  );
+                })}
               </div>
             </div>
           ))}

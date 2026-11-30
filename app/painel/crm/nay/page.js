@@ -12,8 +12,8 @@ import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { lookupFallback } from "@/lib/asyncState/lookup";
 import { listOpportunities } from "@/lib/api/crm";
-import { listPeople } from "@/lib/api/people";
-import { listProperties } from "@/lib/api/properties";
+import { getPeopleNames } from "@/lib/api/people";
+import { listPropertiesLean } from "@/lib/api/properties";
 import { STAGES } from "@/lib/mock/opportunities";
 import OportunidadeSection from "./OportunidadeSection";
 import MensagensSection from "./MensagensSection";
@@ -32,12 +32,13 @@ export default function NayComercialPage() {
   // Oportunidades são a base da tela; contatos (nomes) e imóveis são listas de apoio: a falha delas é avisada, nunca vira lista vazia calada.
   const query = useAsyncState(
     async () => {
-      const [opportunities, people, properties] = await Promise.all([
+      const [opportunities, properties] = await Promise.all([
         listOpportunities(),
-        listPeople().catch(lookupFallback("os contatos")),
-        listProperties().catch(lookupFallback("os imóveis")),
+        listPropertiesLean().catch(lookupFallback("os imóveis")),
       ]);
-      return { opportunities, people: people || [], properties: properties || [] };
+      // PERF: resolve só os nomes das pessoas citadas nas oportunidades (mapa id→nome), em vez de baixar a base inteira (~30s). Segue sendo apoio (degradação graciosa).
+      const peopleNames = await getPeopleNames((opportunities || []).map((o) => o.personId)).catch(lookupFallback("os contatos", {}));
+      return { opportunities, peopleNames: peopleNames || {}, properties: properties || [] };
     },
     { isEmpty: () => false }
   );
@@ -52,8 +53,8 @@ export default function NayComercialPage() {
 
       <AsyncState result={query} loadingLabel="Carregando a carteira...">
         {(data) => {
-          const people = data?.people || [];
-          const nameOf = (personId) => people.find((p) => p.id === personId)?.legalName || "Cliente sem nome";
+          const peopleNames = data?.peopleNames || {};
+          const nameOf = (personId) => peopleNames[personId] || "Cliente sem nome";
           const opportunityLabel = (o) => `${nameOf(o.personId)} · ${stageLabel(o.stage)}`;
           return (
             <div className={styles.stack}>
