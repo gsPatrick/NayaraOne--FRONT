@@ -1,69 +1,118 @@
 .wrap {
-  max-width: 640px;
+  max-width: 680px;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
 }
 
+/* ── Hero do marco ── */
 .hero {
   position: relative;
   padding: var(--space-8) var(--space-7);
-  margin-bottom: var(--space-6);
   border-radius: var(--radius-xl);
-  background: linear-gradient(180deg, var(--marco-accent-soft, var(--color-canvas-sunken)) 0%, var(--color-canvas-raised) 65%);
   border: 1px solid var(--color-border);
-  text-align: center;
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--color-canvas-raised) 60%);
+  --accent: var(--color-ink-muted);
+  --accent-soft: var(--color-canvas-sunken);
+}
+.hero[data-status="concluido"] { --accent: var(--color-success); --accent-soft: var(--color-success-soft); }
+.hero[data-status="homologacao"],
+.hero[data-status="em_andamento"] { --accent: var(--color-warning); --accent-soft: var(--color-warning-soft); }
+
+.heroHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
 
-.heroNumero {
+.node {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
-  margin: 0 auto var(--space-4);
+  width: 60px;
+  height: 60px;
   border-radius: var(--radius-full);
-  background: var(--marco-accent-soft, var(--color-canvas-sunken));
-  color: var(--marco-accent, var(--color-ink-muted));
-  font-size: 1.75rem;
+  background: var(--color-canvas-raised);
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  font-size: 1.5rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  border: 2px solid var(--color-canvas-raised);
-  box-shadow: 0 0 0 1px var(--marco-accent-soft, var(--color-border));
+  box-shadow: 0 0 0 5px var(--accent-soft);
 }
+.hero[data-status="planejado"] .node { border-style: dashed; }
 
-.heroBadgeRow {
+.heroMeta {
   display: flex;
-  justify-content: center;
-  margin-bottom: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
 }
 
-.heroNome {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-h3, 1.75rem);
-  font-weight: 800;
-  color: var(--color-ink);
-}
-
-.heroResumo {
-  max-width: 480px;
-  margin: 0 auto;
-  color: var(--color-ink-soft);
-  font-size: var(--text-body-sm);
-  line-height: 1.6;
-}
-
-.deliverySection {
-  padding: var(--space-6) var(--space-7);
-  background: var(--color-canvas-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.sectionTitle {
-  margin: 0 0 var(--space-5);
+.kicker {
+  margin: 0;
   font-size: var(--text-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: var(--tracking-wide);
+  color: var(--color-ink-muted);
+}
+
+.nome {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-h2);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+.resumo {
+  margin: 0;
+  max-width: 52ch;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+}
+
+/* ── Lista de entregas / escopo ── */
+.section {
+  padding: var(--space-6) var(--space-7);
+  background: var(--color-canvas-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  --accent: var(--color-ink-muted);
+  --accent-soft: var(--color-canvas-sunken);
+}
+.section[data-status="concluido"] { --accent: var(--color-success); --accent-soft: var(--color-success-soft); }
+.section[data-status="homologacao"],
+.section[data-status="em_andamento"] { --accent: var(--color-warning); --accent-soft: var(--color-warning-soft); }
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-ink-muted);
+}
+
+.count {
+  font-size: var(--text-caption);
+  font-weight: 600;
   color: var(--color-ink-muted);
 }
 
@@ -80,12 +129,12 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
-  color: var(--color-ink-soft);
+  color: var(--color-ink);
   font-size: var(--text-body-sm);
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
-.checkIcon {
+.marker {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -94,15 +143,19 @@
   height: 22px;
   margin-top: 1px;
   border-radius: var(--radius-full);
-  background: var(--marco-accent-soft, var(--color-brand-soft));
-  color: var(--marco-accent, var(--color-brand-active));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* escopo (não concluído): ponto central no lugar do check */
+.section:not([data-status="concluido"]) .marker::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
 }
 
-@media (max-width: 640px) {
-  .hero {
-    padding: var(--space-6) var(--space-5);
-  }
-  .deliverySection {
-    padding: var(--space-5);
-  }
+@media (max-width: 560px) {
+  .hero { padding: var(--space-6) var(--space-5); }
+  .section { padding: var(--space-5); }
 }

@@ -6,13 +6,6 @@ import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { ROADMAP_MARCOS, ROADMAP_STATUS, ROADMAP_STATUS_LABEL, ROADMAP_STATUS_TONE, getMarcoBySlug } from "@/lib/mock/roadmap";
 import styles from "./page.module.css";
 
-const ACCENT_BY_STATUS = {
-  [ROADMAP_STATUS.CONCLUIDO]: { accent: "var(--color-success)", soft: "var(--color-success-soft)" },
-  [ROADMAP_STATUS.EM_ANDAMENTO]: { accent: "var(--color-warning)", soft: "var(--color-warning-soft)" },
-  [ROADMAP_STATUS.HOMOLOGACAO]: { accent: "var(--color-warning)", soft: "var(--color-warning-soft)" },
-  [ROADMAP_STATUS.PLANEJADO]: { accent: "var(--color-ink-muted)", soft: "var(--color-canvas-sunken)" },
-};
-
 export function generateStaticParams() {
   return ROADMAP_MARCOS.map((marco) => ({ marco: marco.slug }));
 }
@@ -21,35 +14,48 @@ export default function MarcoDetalhePage({ params }) {
   const marco = getMarcoBySlug(params.marco);
   if (!marco) notFound();
 
-  const accent = ACCENT_BY_STATUS[marco.status] || ACCENT_BY_STATUS[ROADMAP_STATUS.PLANEJADO];
-  const accentStyle = { "--marco-accent": accent.accent, "--marco-accent-soft": accent.soft };
+  const total = ROADMAP_MARCOS.length;
+  const isDone = marco.status === ROADMAP_STATUS.CONCLUIDO;
+  const sectionTitle = isDone
+    ? "O que foi entregue"
+    : marco.status === ROADMAP_STATUS.PLANEJADO
+      ? "Escopo planejado"
+      : "Escopo do marco";
 
   return (
     <AppShell title={`Marco ${marco.numero}`} backHref="/painel/mais">
       <div className={styles.wrap}>
-        <div className={styles.hero} style={accentStyle}>
-          <span className={styles.heroNumero}>{String(marco.numero).padStart(2, "0")}</span>
-          <div className={styles.heroBadgeRow}>
-            <Badge tone={ROADMAP_STATUS_TONE[marco.status]}>{ROADMAP_STATUS_LABEL[marco.status]}</Badge>
+        <header className={styles.hero} data-status={marco.status}>
+          <div className={styles.heroHead}>
+            <span className={styles.node} aria-hidden="true">
+              {isDone ? <Icon name="check" size={26} /> : String(marco.numero).padStart(2, "0")}
+            </span>
+            <div className={styles.heroMeta}>
+              <p className={styles.kicker}>Marco {marco.numero} de {total}</p>
+              <Badge tone={ROADMAP_STATUS_TONE[marco.status]}>{ROADMAP_STATUS_LABEL[marco.status]}</Badge>
+            </div>
           </div>
-          <h2 className={styles.heroNome}>{marco.nome}</h2>
-          <p className={styles.heroResumo}>{marco.resumo}</p>
-        </div>
+          <h2 className={styles.nome}>{marco.nome}</h2>
+          <p className={styles.resumo}>{marco.resumo}</p>
+        </header>
 
         {marco.entregas.length > 0 ? (
-          <div className={styles.deliverySection} style={accentStyle}>
-            <h3 className={styles.sectionTitle}>O que foi entregue</h3>
+          <section className={styles.section} data-status={marco.status}>
+            <div className={styles.sectionHead}>
+              <h3 className={styles.sectionTitle}>{sectionTitle}</h3>
+              <span className={styles.count}>{marco.entregas.length} itens</span>
+            </div>
             <ul className={styles.entregas}>
               {marco.entregas.map((item) => (
                 <li key={item}>
-                  <span className={styles.checkIcon}>
-                    <Icon name="check" size={13} />
+                  <span className={styles.marker} aria-hidden="true">
+                    {isDone ? <Icon name="check" size={13} /> : null}
                   </span>
                   <span>{item}</span>
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         ) : (
           <EmptyState
             title={marco.status === ROADMAP_STATUS.PLANEJADO ? "Marco ainda não iniciado" : "Sem itens registrados"}
