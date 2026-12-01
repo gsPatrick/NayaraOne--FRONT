@@ -10,6 +10,7 @@ import Alert from "@/components/molecules/Alert/Alert";
 import Icon from "@/components/atoms/Icon/Icon";
 import Badge from "@/components/atoms/Badge/Badge";
 import DecimalInput from "@/components/atoms/DecimalInput/DecimalInput";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { CONDITIONS, CONDITION_LABELS, CONDITION_TONE } from "@/lib/labels/juridico";
 import { RESPONSIBLE_PARTY_LABELS } from "@/lib/mock/legal";
 import { structuredItem } from "@/lib/legal/inspectionCodes";
@@ -59,7 +60,7 @@ export default function ItemsEditor({ items, onChange }) {
     <Card title="Itens da vistoria" subtitle="Cada ambiente tem seus itens. Para comparar entrada e saída, use os mesmos nomes de ambiente e item nas duas vistorias.">
       <div className={styles.itemsList}>
         {items.length === 0 ? (
-          <p className={styles.emptyText}>Nenhum item adicionado ainda.</p>
+          <EmptyState compact title="Nenhum item adicionado ainda." />
         ) : (
           items.map((item) => (
             <div key={item.id} className={styles.itemRow} data-testid="inspection-item-row">

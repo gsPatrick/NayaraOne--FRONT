@@ -46,7 +46,7 @@ export default function AuthGate() {
             Voltar
           </button>
         ) : null}
-        <div className={styles.panelInner} ref={innerRef}>
+        <div className={styles.panelInner} ref={innerRef} key={`${stage}-${mode}`}>
           {stage === "gate" ? (
             <GateChoice onSelectStaff={openStaff} onSelectClient={openClient} />
           ) : mode === "staff" ? (

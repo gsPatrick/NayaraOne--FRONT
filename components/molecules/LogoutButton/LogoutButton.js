@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import AuthTransition from "@/components/organisms/AuthTransition/AuthTransition";
+import BrandSplash from "@/components/organisms/AuthFlow/BrandSplash";
 import { logoutRequest } from "@/lib/api/auth";
 import { clearSession } from "@/lib/auth/session";
 
@@ -19,7 +19,7 @@ export default function LogoutButton({ as: Component = "button", className, chil
       .catch(() => {})
       .finally(() => {
         clearSession();
-        window.setTimeout(() => router.push("/entrar"), 1300);
+        window.setTimeout(() => router.push("/entrar?saiu=1"), 1300);
       });
   };
 
@@ -28,7 +28,7 @@ export default function LogoutButton({ as: Component = "button", className, chil
       <Component type={Component === "button" ? "button" : undefined} className={className} onClick={handleClick} {...rest}>
         {children}
       </Component>
-      {leaving ? <AuthTransition variant="exit" label="Saindo" /> : null}
+      {leaving ? <BrandSplash label="Saindo" /> : null}
     </>
   );
 }

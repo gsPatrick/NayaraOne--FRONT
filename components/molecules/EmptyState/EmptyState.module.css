@@ -1,24 +1,60 @@
 .wrap {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
-  gap: var(--space-3);
-  max-width: 360px;
-  margin: 0 auto;
-  padding: var(--space-10) var(--space-6);
-}
-
-.icon {
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-lg);
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  background: var(--color-brand-soft);
-  color: var(--color-brand-active);
+  text-align: center;
+  gap: var(--space-1);
+  padding: var(--space-8) var(--space-4);
+  min-height: 180px;
 }
 
-.title { font-size: var(--text-h3); }
-.description { color: var(--color-ink-muted); font-size: var(--text-body-sm); }
+.compact {
+  min-height: 130px;
+  padding: var(--space-6) var(--space-4);
+}
+
+.art {
+  width: 104px;
+  height: auto;
+  color: var(--color-brand);
+  margin-bottom: var(--space-2);
+}
+
+.line {
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lineSoft {
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.26;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lineStrong {
+  stroke: currentColor;
+  stroke-width: 2.4;
+  opacity: 0.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.title {
+  font-weight: 700;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+
+.description {
+  color: var(--color-ink-muted);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-paragraph, 1.5);
+  max-width: 34ch;
+}

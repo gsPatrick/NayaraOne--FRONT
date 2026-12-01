@@ -27,7 +27,7 @@ import {
 } from "@/lib/mock/finance";
 import { getBankName } from "@/lib/mock/banks";
 import { maskAccountNumber, maskAgency, maskPixKey } from "@/lib/mask";
-import { listPeople, getPerson } from "@/lib/api/people";
+import { getPerson } from "@/lib/api/people";
 import {
   getBankAccount,
   listFinancialEntries,

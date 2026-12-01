@@ -7,6 +7,7 @@ import Button from "@/components/atoms/Button/Button";
 import ConfirmAction from "@/components/molecules/ConfirmAction/ConfirmAction";
 import Alert from "@/components/molecules/Alert/Alert";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import StatTile from "@/components/molecules/StatTile/StatTile";
 import StickyActionBar from "@/components/organisms/StickyActionBar/StickyActionBar";
@@ -250,11 +251,13 @@ export default function IntencoesPagamentoPage() {
 
           <Card title="Intenções de pagamento" subtitle="Quem preparou a intenção não pode aprová-la: a aprovação é sempre de outra pessoa">
             {visible.length === 0 ? (
-              <p className={styles.emptyText}>
-                {statusFilter
+              <EmptyState
+                compact
+                variant={statusFilter ? "search" : "empty"}
+                title={statusFilter
                   ? `Nenhuma intenção na situação "${INTENT_STATUS_LABELS[statusFilter]}".`
                   : "Nenhuma intenção de pagamento preparada ainda — prepare uma a partir do detalhe de um lançamento a pagar com conta bancária."}
-              </p>
+              />
             ) : (
               <ul className={styles.list}>
                 {visible.map((intent) => (

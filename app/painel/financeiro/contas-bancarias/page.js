@@ -13,6 +13,7 @@ import StatTile from "@/components/molecules/StatTile/StatTile";
 import PieChart from "@/components/molecules/PieChart/PieChart";
 import Alert from "@/components/molecules/Alert/Alert";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { lookupFallback } from "@/lib/asyncState/lookup";
 import StickyActionBar from "@/components/organisms/StickyActionBar/StickyActionBar";
@@ -193,7 +194,7 @@ export default function ContasBancariasPage() {
               </Card>
               <Card title="Em resfriamento" subtitle={`${cooldownAccounts.length} conta(s) aguardando liberação`}>
                 {cooldownAccounts.length === 0 ? (
-                  <p className={styles.emptyText}>Nenhuma conta em resfriamento no momento.</p>
+                  <EmptyState compact variant="done" title="Nenhuma conta em resfriamento no momento." />
                 ) : (
                   <ul className={styles.sideList}>
                     {cooldownAccounts.map((a) => (

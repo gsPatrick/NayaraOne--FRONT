@@ -10,6 +10,7 @@ import Icon from "@/components/atoms/Icon/Icon";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import SearchInput from "@/components/molecules/SearchInput/SearchInput";
 import Select from "@/components/atoms/Select/Select";
@@ -204,7 +205,7 @@ export default function AprovacoesPage() {
               </div>
 
               {filtered.length === 0 ? (
-                <p className={styles.emptyText}>Nenhuma solicitação encontrada.</p>
+                <EmptyState compact variant="search" title="Nenhuma solicitação encontrada." />
               ) : (
                 <ul className={styles.list}>
                   {pageItems.map((r) => {

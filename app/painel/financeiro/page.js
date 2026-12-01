@@ -8,6 +8,7 @@ import Card from "@/components/molecules/Card/Card";
 import Badge from "@/components/atoms/Badge/Badge";
 import Icon from "@/components/atoms/Icon/Icon";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import SwitchableChart from "@/components/molecules/SwitchableChart/SwitchableChart";
 import Button from "@/components/atoms/Button/Button";
@@ -125,7 +126,7 @@ export default function FinanceiroPage() {
           <div className={styles.mainGrid}>
             <Card title="Contas vencidas" subtitle="Lançamentos pendentes com vencimento no passado">
               {overdueEntries.length === 0 ? (
-                <p className={styles.emptyText}>Nenhuma conta vencida — tudo em dia.</p>
+                <EmptyState compact variant="done" title="Nenhuma conta vencida — tudo em dia." />
               ) : (
                 <ul className={styles.list}>
                   {overdueEntries.map((e) => (
@@ -149,7 +150,7 @@ export default function FinanceiroPage() {
               actions={<Link href="/painel/financeiro/aprovacoes" className={styles.cardLink}>Ver todas</Link>}
             >
               {pendingApprovals.length === 0 ? (
-                <p className={styles.emptyText}>Nenhuma aprovação pendente.</p>
+                <EmptyState compact variant="done" title="Nenhuma aprovação pendente." />
               ) : (
                 <ul className={styles.list}>
                   {pendingApprovals.map((r) => (

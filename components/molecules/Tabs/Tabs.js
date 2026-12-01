@@ -3,9 +3,16 @@
 import { useState } from "react";
 import styles from "./Tabs.module.css";
 
-export default function Tabs({ items = [], defaultIndex = 0, orientation = "horizontal" }) {
-  const [active, setActive] = useState(defaultIndex);
+export default function Tabs({ items = [], defaultIndex = 0, orientation = "horizontal", activeIndex, onChange }) {
+  const controlled = activeIndex != null;
+  const [internal, setInternal] = useState(defaultIndex);
+  const active = controlled ? activeIndex : internal;
   const vertical = orientation === "vertical";
+
+  const select = (i) => {
+    if (!controlled) setInternal(i);
+    onChange?.(i);
+  };
 
   return (
     <div className={[styles.wrap, vertical ? styles.wrapVertical : ""].filter(Boolean).join(" ")}>
@@ -20,7 +27,7 @@ export default function Tabs({ items = [], defaultIndex = 0, orientation = "hori
             role="tab"
             aria-selected={active === i}
             className={[styles.tab, vertical ? styles.tabVertical : "", active === i ? styles.active : ""].filter(Boolean).join(" ")}
-            onClick={() => setActive(i)}
+            onClick={() => select(i)}
           >
             {item.label}
           </button>

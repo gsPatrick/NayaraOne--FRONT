@@ -7,6 +7,7 @@ import Icon from "@/components/atoms/Icon/Icon";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { reportLookupProblem } from "@/lib/asyncState/lookup";
 import SearchInput from "@/components/molecules/SearchInput/SearchInput";
@@ -228,7 +229,7 @@ export default function ConciliacaoPage() {
                 }
               >
                 {unreconciledTransactions.length === 0 ? (
-                  <p className={styles.emptyText}>Tudo conciliado.</p>
+                  <EmptyState compact variant="done" title="Tudo conciliado." />
                 ) : (
                   <ul className={styles.list}>
                     {pageItems.map((t) => {
@@ -282,7 +283,7 @@ export default function ConciliacaoPage() {
 
               <Card title="Lançamentos aguardando conciliação" subtitle={`${unreconciledEntries.length} lançamento(s) elegível(is)`}>
                 {unreconciledEntries.length === 0 ? (
-                  <p className={styles.emptyText}>Nenhum lançamento pendente de conciliação.</p>
+                  <EmptyState compact variant="done" title="Nenhum lançamento pendente de conciliação." />
                 ) : (
                   <ul className={styles.list}>
                     {pageItems2.map((e) => {
@@ -317,7 +318,7 @@ export default function ConciliacaoPage() {
 
               <Card title="Conciliações feitas" subtitle="Histórico de casamentos lançamento ↔ extrato">
                 {reconciliations.length === 0 ? (
-                  <p className={styles.emptyText}>Nenhuma conciliação ainda.</p>
+                  <EmptyState compact title="Nenhuma conciliação ainda." />
                 ) : (
                   <ul className={styles.list}>
                     {pageItems3.map((r) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import AppShell from "@/components/organisms/AppShell/AppShell";
 import Button from "@/components/atoms/Button/Button";
 import Input from "@/components/atoms/Input/Input";
@@ -110,6 +111,7 @@ function toForm(c) {
 }
 
 export default function CondominiosPage() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [actionError, setActionError] = useState("");
@@ -186,9 +188,22 @@ export default function CondominiosPage() {
 
   const columns = [
     { key: "name", label: "Condomínio", render: (row) => (
-      <div className={styles.nameCell}>
-        <span className={styles.nameMain}>{row.name}</span>
-        {row.condominiumType ? <span className={styles.nameSub}>{row.condominiumType}</span> : null}
+      <div
+        role="button"
+        tabIndex={0}
+        className={styles.rowButton}
+        onClick={() => router.push(`/painel/condominios/${row.id}`)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            router.push(`/painel/condominios/${row.id}`);
+          }
+        }}
+      >
+        <div className={styles.nameCell}>
+          <span className={styles.nameMain}>{row.name}</span>
+          {row.condominiumType ? <span className={styles.nameSub}>{row.condominiumType}</span> : null}
+        </div>
       </div>
     ) },
     { key: "city", label: "Cidade", render: (row) => [row.city, row.state].filter(Boolean).join(" / ") || "—" },

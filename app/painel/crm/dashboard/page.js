@@ -38,7 +38,20 @@ export default function CrmDashboardPage() {
     const [data, catalog] = await Promise.all([getCrmDashboard(), listOutcomeReasons()]);
     return { ...data, reasonLabels: { ...LOST_REASON_LABELS, ...lostReasonLabels(catalog) } };
   }, { key: "crm-dashboard" });
-  const dashboard = dashboardQuery.data;
+  // Blindagem: a API pode devolver o dashboard parcial (ex.: sem oportunidades/propostas
+  // quando a carteira está vazia). Normaliza com defaults pra nunca quebrar o render.
+  const raw = dashboardQuery.data || {};
+  const dashboard = {
+    generatedAt: null,
+    conversionRate: null,
+    ...raw,
+    opportunities: { total: 0, open: 0, closed: {}, byStage: {}, ...(raw.opportunities || {}) },
+    proposals: { total: 0, acceptedValue: 0, byStatus: {}, ...(raw.proposals || {}) },
+    staleOpportunities: { count: 0, items: [], ...(raw.staleOpportunities || {}) },
+    topLostReasons: raw.topLostReasons || [],
+    avgTimeInStageByStageDays: raw.avgTimeInStageByStageDays || {},
+    reasonLabels: raw.reasonLabels || {},
+  };
 
   return (
     <AppShell title="Painel de indicadores">

@@ -6,13 +6,10 @@ import AppShell from "@/components/organisms/AppShell/AppShell";
 import Card from "@/components/molecules/Card/Card";
 import FormField from "@/components/molecules/FormField/FormField";
 import Input from "@/components/atoms/Input/Input";
-import Select from "@/components/atoms/Select/Select";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
-import AsyncState from "@/components/molecules/AsyncState/AsyncState";
-import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import BankSelect from "@/components/molecules/BankSelect/BankSelect";
-import { listPeople } from "@/lib/api/people";
+import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
 import { createBankAccount } from "@/lib/api/finance";
 import styles from "./page.module.css";
 
@@ -22,16 +19,12 @@ export default function NovaContaBancariaPage() {
   const [actionError, setActionError] = useState("");
   const [form, setForm] = useState({
     ownerPersonId: "",
+    ownerName: "",
     bankCode: "",
     agency: "",
     accountNumber: "",
     pixKey: "",
   });
-
-  // M9-D940: a lista de proprietários vem do padrão único de estados (carregando, erro com "tentar de novo", sem acesso, sem conexão).
-  // Lista vazia é válida: a conta pode ser operacional, sem proprietário.
-  const peopleQuery = useAsyncState(() => listPeople().then((pp) => pp || []), { key: "contas-bancarias-novo:pessoas", isEmpty: () => false });
-  const people = peopleQuery.data || [];
 
   const isValid = (form.bankCode && form.agency && form.accountNumber) || form.pixKey;
 
@@ -68,16 +61,16 @@ export default function NovaContaBancariaPage() {
 
         {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
 
-        <AsyncState result={peopleQuery} loadingLabel="Carregando proprietários...">
-          <Card title="Dados da conta">
+        <Card title="Dados da conta">
             <div className={styles.formGrid}>
-              <FormField label="Proprietário vinculado" htmlFor="f-owner" helper="Deixe em branco para conta operacional da empresa">
-                <Select id="f-owner" value={form.ownerPersonId} onChange={update("ownerPersonId")}>
-                  <option value="">Conta operacional (sem proprietário)</option>
-                  {people.map((p) => (
-                    <option key={p.id} value={p.id}>{p.legalName}</option>
-                  ))}
-                </Select>
+              <FormField label="Proprietário vinculado" htmlFor="f-owner" helper="Busque um contato pelo nome — deixe em branco para conta operacional da empresa">
+                <PersonPicker
+                  id="f-owner"
+                  value={form.ownerName}
+                  personId={form.ownerPersonId}
+                  onSelect={({ name, personId }) => setForm((prev) => ({ ...prev, ownerName: name, ownerPersonId: personId || "" }))}
+                  placeholder="Buscar contato pelo nome..."
+                />
               </FormField>
 
               <FormField label="Banco" htmlFor="f-bank">
@@ -97,11 +90,10 @@ export default function NovaContaBancariaPage() {
               </FormField>
             </div>
           </Card>
-        </AsyncState>
 
         <div className={styles.actionBar}>
           <Button variant="secondary" onClick={() => router.push("/painel/financeiro/contas-bancarias")}>Cancelar</Button>
-          <Button requires="finance:bankAccounts" onClick={handleSubmit} loading={submitting} disabled={!isValid || peopleQuery.status !== "CONTENT"}>Criar conta</Button>
+          <Button requires="finance:bankAccounts" onClick={handleSubmit} loading={submitting} disabled={!isValid}>Criar conta</Button>
         </div>
       </div>
     </AppShell>

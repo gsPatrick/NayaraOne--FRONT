@@ -1,18 +1,21 @@
-/* Linha de configuração estilo iOS: limpa, pouco texto, controle à vista. */
+/* Linha de configuração estilo iOS/settings: rótulo à esquerda, controle à direita. */
 .row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-5, 20px);
+  row-gap: 10px;
+  padding: 14px 4px;
   border-bottom: 1px solid var(--color-border);
 }
 .row:last-child { border-bottom: none; }
 
-/* cabeçalho: rótulo à esquerda, (toggle inline à direita quando booleano) */
+/* cabeçalho: rótulo + badge + ⌄ (coluna da esquerda) */
 .head {
+  grid-column: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -52,13 +55,16 @@
 .info:hover { background: var(--color-canvas-sunken, rgba(0, 0, 0, 0.05)); color: var(--color-ink); }
 .infoOpen { transform: rotate(180deg); }
 
-/* toggle inline (booleano) empurrado para a direita */
-.inlineControl { margin-left: auto; flex-shrink: 0; }
-
-/* controle em linha própria (stepper/segmented) */
-.control { display: flex; }
+/* controle à direita */
+.control {
+  grid-column: 2;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
 
 .helper {
+  grid-column: 1 / -1;
   margin: 0;
   font-size: var(--text-caption, 0.8125rem);
   line-height: var(--leading-normal);
@@ -68,7 +74,12 @@
   border-radius: var(--radius-sm, 8px);
 }
 
-.error { margin: 0; font-size: var(--text-caption, 0.8125rem); color: var(--color-danger); }
+.error { grid-column: 1 / -1; margin: 0; font-size: var(--text-caption, 0.8125rem); color: var(--color-danger); }
+
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; }
+  .control { grid-column: 1; justify-content: flex-start; }
+}
 
 .text {
   width: 100%;

@@ -33,7 +33,7 @@ import {
   VERIFICATION_TONE,
 } from "@/lib/mock/people";
 import { OWNER_ROLE_LABELS, AVAILABILITY_STATUS_LABELS } from "@/lib/mock/properties";
-import { listPeoplePage, getPerson, listPersonConsents, consentByChannel, listDuplicatePairs, deletePerson, mergePeople, ingestPersonDocument, updateDocument } from "@/lib/api/people";
+import { listPeoplePage, getPerson, listPersonConsents, consentByChannel, listDuplicatePairs, deletePerson, mergePeople, ingestPersonDocument, updateDocument, uploadPersonPhoto, deletePersonPhoto } from "@/lib/api/people";
 import { listPropertiesLean } from "@/lib/api/properties";
 import { formatDate, toNumber } from "@/lib/format";
 import { buildGoogleMapsUrl, buildGoogleMapsEmbedUrl } from "@/lib/maps";
@@ -51,6 +51,40 @@ const GRADIENTS = [
   "linear-gradient(135deg, #3A2E14 0%, #BE9130 100%)",
   "linear-gradient(135deg, #17130F 0%, #A97D28 100%)",
 ];
+
+// Foto do contato — mesmo fluxo do avatar do usuário (app/painel/perfil/page.js): o cliente
+// reduz a imagem para caber no teto de 400KB antes de mandar o data URL.
+const MAX_PHOTO_BYTES = 400 * 1024;
+const MAX_PHOTO_DIM = 512;
+
+function dataUrlBytes(dataUrl) {
+  const base64 = (dataUrl.split(",")[1] || "");
+  return Math.floor((base64.length * 3) / 4);
+}
+
+async function downscaleImage(dataUrl) {
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+    el.src = dataUrl;
+  });
+  const scale = Math.min(1, MAX_PHOTO_DIM / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, w, h);
+  let quality = 0.9;
+  let out = canvas.toDataURL("image/jpeg", quality);
+  while (dataUrlBytes(out) > MAX_PHOTO_BYTES && quality > 0.3) {
+    quality -= 0.1;
+    out = canvas.toDataURL("image/jpeg", quality);
+  }
+  return out;
+}
 
 function buildContactHref(contact) {
   if (contact.type === "WHATSAPP") return `https://wa.me/${contact.value.replace(/\D/g, "")}`;
@@ -168,6 +202,14 @@ export default function PersonDetailPage({ params }) {
   const [actionError, setActionError] = useState("");
   const [canonicalId, setCanonicalId] = useState(null);
   const [viewerFileId, setViewerFileId] = useState(null);
+
+  // Foto do contato (espelha o avatar do usuário): preview otimista, com o botão de câmera no
+  // Avatar grande do cabeçalho.
+  const [photoUrl, setPhotoUrl] = useState(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const photoInputRef = useRef(null);
+  useEffect(() => { setPhotoUrl(loadedPerson?.photoUrl || null); }, [loadedPerson?.id, loadedPerson?.photoUrl]);
 
   const [docOpen, setDocOpen] = useState(false);
   const [docType, setDocType] = useState("RG");
@@ -335,6 +377,46 @@ export default function PersonDetailPage({ params }) {
     }
   }
 
+  async function handlePhotoFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setPhotoError("");
+    setPhotoBusy(true);
+    try {
+      const rawDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Não foi possível ler o arquivo."));
+        reader.readAsDataURL(file);
+      });
+      let dataUrl = rawDataUrl;
+      if (dataUrlBytes(dataUrl) > MAX_PHOTO_BYTES) dataUrl = await downscaleImage(rawDataUrl);
+      const result = await uploadPersonPhoto(person.id, dataUrl);
+      const url = result?.photoUrl || null;
+      setPhotoUrl(url);
+      setPerson((prev) => (prev ? { ...prev, photoUrl: url } : prev));
+    } catch (err) {
+      setPhotoError(err?.message || "Não foi possível atualizar a foto.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function handleRemovePhoto() {
+    setPhotoError("");
+    setPhotoBusy(true);
+    try {
+      await deletePersonPhoto(person.id);
+      setPhotoUrl(null);
+      setPerson((prev) => (prev ? { ...prev, photoUrl: null } : prev));
+    } catch (err) {
+      setPhotoError(err?.message || "Não foi possível remover a foto.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   function openManualMerge(candidate) {
     setManualPartner(candidate);
     setManualSearchOpen(false);
@@ -398,10 +480,39 @@ export default function PersonDetailPage({ params }) {
         <ReloadAlert result={personQuery} />
         <div className={styles.topRow}>
           <div className={styles.badges}>
-            <Avatar name={person.legalName} src={person.photoUrl} size="lg" className={styles.headerAvatar} />
+            <div className={styles.avatarWrap}>
+              <Avatar name={person.legalName} src={photoUrl} size="lg" className={styles.headerAvatar} />
+              {person.vinculo !== "VINCULADA" && person.status !== "MERGED" ? (
+                <>
+                  <button
+                    type="button"
+                    className={styles.cameraBtn}
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={photoBusy}
+                    aria-label="Alterar foto"
+                    title="Alterar foto"
+                  >
+                    <Icon name="image" size={14} />
+                  </button>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className={styles.fileInput}
+                    onChange={handlePhotoFile}
+                  />
+                </>
+              ) : null}
+            </div>
             <div className={styles.headerNameBlock}>
               <span className={styles.headerName}>{person.legalName}</span>
               <span className={styles.headerType}>{person.personType === "PF" ? "Pessoa física" : "Pessoa jurídica"}</span>
+              {person.vinculo !== "VINCULADA" && person.status !== "MERGED" && photoUrl ? (
+                <button type="button" className={styles.removePhotoBtn} onClick={handleRemovePhoto} disabled={photoBusy}>
+                  Remover foto
+                </button>
+              ) : null}
+              {photoError ? <span className={styles.photoError}>{photoError}</span> : null}
             </div>
           </div>
           <div className={styles.actions}>

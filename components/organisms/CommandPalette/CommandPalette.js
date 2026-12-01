@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import Icon from "@/components/atoms/Icon/Icon";
+import Avatar from "@/components/atoms/Avatar/Avatar";
 import { activateModalFocus } from "@/lib/a11y/modalFocus";
 import { SEARCH_INDEX } from "@/app/painel/_search";
+import { normalize, scoreMatch, searchEntities } from "@/lib/search/entitySearch";
 import styles from "./CommandPalette.module.css";
 
 const DEFAULT_RESULTS = SEARCH_INDEX.filter((item) => item.group === "Módulos");
@@ -15,6 +17,8 @@ export default function CommandPalette({ open, onClose }) {
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [entityResults, setEntityResults] = useState([]);
+  const [searching, setSearching] = useState(false);
   const inputRef = useRef(null);
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -22,13 +26,39 @@ export default function CommandPalette({ open, onClose }) {
 
   useEffect(() => setMounted(true), []);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return DEFAULT_RESULTS;
-    return SEARCH_INDEX.filter(
-      (item) => item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q)
-    );
+  // Páginas/módulos/abas (índice estático) pontuadas para ranquear.
+  const staticScored = useMemo(() => {
+    const nq = normalize(query.trim());
+    if (!nq) return [];
+    return SEARCH_INDEX
+      .map((item) => ({ item, s: scoreMatch(nq, item.label, item.group) }))
+      .filter((r) => r.s > 0);
   }, [query]);
+
+  // Entidades reais (imóveis, contatos, condomínios, obras) buscadas ao vivo na API (debounce).
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) { setEntityResults([]); setSearching(false); return undefined; }
+    setSearching(true);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      searchEntities(q)
+        .then((rows) => { if (active) { setEntityResults(rows); setSearching(false); } })
+        .catch(() => { if (active) setSearching(false); });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [query]);
+
+  const results = useMemo(() => {
+    const nq = normalize(query.trim());
+    if (!nq) return DEFAULT_RESULTS;
+    // Entidades vieram da API (já relevantes); pontua pelo rótulo com um piso para não ficarem no fim.
+    const entityScored = entityResults.map((item) => ({ item, s: Math.max(scoreMatch(nq, item.label, item.group), 120) }));
+    return [...staticScored, ...entityScored]
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 24)
+      .map((r) => r.item);
+  }, [query, staticScored, entityResults]);
 
   useEffect(() => {
     if (!open) return;
@@ -92,7 +122,7 @@ export default function CommandPalette({ open, onClose }) {
 
         <div className={styles.results}>
           {results.length === 0 ? (
-            <p className={styles.empty}>Nenhum resultado para &ldquo;{query}&rdquo;.</p>
+            <p className={styles.empty}>{searching ? "Buscando no sistema…" : <>Nenhum resultado para &ldquo;{query}&rdquo;.</>}</p>
           ) : (
             <ul className={styles.list} role="listbox">
               {results.map((item, index) => (
@@ -110,9 +140,16 @@ export default function CommandPalette({ open, onClose }) {
                     role="option"
                     aria-selected={index === activeIndex}
                   >
-                    <span className={styles.itemIcon}>
-                      <Icon name={item.icon} size={16} />
-                    </span>
+                    {item.thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.thumb} alt="" className={styles.itemThumb} />
+                    ) : item.group === "Contatos" || item.group === "Usuários" ? (
+                      <Avatar name={item.label} size="sm" />
+                    ) : (
+                      <span className={styles.itemIcon}>
+                        <Icon name={item.icon} size={16} />
+                      </span>
+                    )}
                     <span className={styles.itemLabel}>{item.label}</span>
                     <span className={styles.itemSection}>{item.group}</span>
                     <Icon name="chevronRight" size={14} className={styles.itemArrow} />

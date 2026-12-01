@@ -10,6 +10,7 @@ import Select from "@/components/atoms/Select/Select";
 import Button from "@/components/atoms/Button/Button";
 import Icon from "@/components/atoms/Icon/Icon";
 import PersonPicker from "@/components/molecules/PersonPicker/PersonPicker";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { PARTY_ROLE_LABELS } from "@/lib/labels/juridico";
 import styles from "./page.module.css";
 
@@ -36,7 +37,7 @@ export default function PartiesEditor({ parties, onChange, subtitle }) {
     <Card title="Partes do contrato" subtitle={subtitle}>
       <div className={styles.partiesList}>
         {parties.length === 0 ? (
-          <p className={styles.emptyText}>Nenhuma parte adicionada ainda.</p>
+          <EmptyState compact title="Nenhuma parte adicionada ainda." />
         ) : (
           parties.map((party) => (
             <div key={party.id} className={styles.partyRow}>

@@ -6,6 +6,7 @@ import Icon from "@/components/atoms/Icon/Icon";
 import BrandMark from "@/components/atoms/BrandMark/BrandMark";
 import Tooltip from "@/components/atoms/Tooltip/Tooltip";
 import UserMenu from "@/components/molecules/UserMenu/UserMenu";
+import NotificationsMenu from "@/components/organisms/NotificationsMenu/NotificationsMenu";
 import CompanySwitcher from "@/components/molecules/CompanySwitcher/CompanySwitcher";
 import { useCompany } from "@/lib/context/CompanyContext";
 import styles from "./AppHeader.module.css";
@@ -61,11 +62,9 @@ export default function AppHeader({ title, backHref, onOpenSearch }) {
           </button>
         </Tooltip>
         <Tooltip label="Notificações" side="bottom">
-          <button type="button" className={styles.iconBtn} aria-label="Notificações">
-            <Icon name="bell" size={18} />
-          </button>
+          <NotificationsMenu triggerClassName={styles.iconBtn} />
         </Tooltip>
-        <UserMenu name={user?.name} role={role} />
+        <UserMenu name={user?.name} role={role} avatarUrl={user?.avatarUrl} userId={user?.id} />
       </div>
     </header>
   );

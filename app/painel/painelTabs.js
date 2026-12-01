@@ -9,8 +9,10 @@
 
 import Link from "next/link";
 import Card from "@/components/molecules/Card/Card";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import Badge from "@/components/atoms/Badge/Badge";
 import Avatar from "@/components/atoms/Avatar/Avatar";
+import UserAvatar from "@/components/molecules/UserAvatar/UserAvatar";
 import BarList from "@/components/molecules/BarList/BarList";
 import ColumnChart from "@/components/molecules/ColumnChart/ColumnChart";
 import PieChart from "@/components/molecules/PieChart/PieChart";
@@ -33,6 +35,26 @@ const ENTITY_HREF = {
   PropertyRadar: (id) => `/painel/radar/${id}`,
 };
 const ACTION_ICON = { CREATE: "plus", UPDATE: "settings", DELETE: "trash", LOGIN: "logout", STATUS_CHANGE: "shield" };
+
+// Cor por categoria de atividade (vem da API): fundo suave + cor do ícone.
+const ACTIVITY_CAT_COLOR = {
+  create: { soft: "var(--color-success-soft)", strong: "var(--color-success)" },
+  update: { soft: "var(--color-info-soft)", strong: "var(--color-info)" },
+  delete: { soft: "var(--color-danger-soft)", strong: "var(--color-danger)" },
+  status: { soft: "var(--color-warning-soft)", strong: "var(--color-warning)" },
+  auth: { soft: "var(--color-brand-soft)", strong: "var(--color-brand-active)" },
+  finance: { soft: "var(--color-brand-soft)", strong: "var(--color-brand-active)" },
+  property: { soft: "var(--color-brand-soft)", strong: "var(--color-brand-active)" },
+  legal: { soft: "var(--color-info-soft)", strong: "var(--color-info)" },
+  crm: { soft: "var(--color-info-soft)", strong: "var(--color-info)" },
+  people: { soft: "var(--color-success-soft)", strong: "var(--color-success)" },
+  compras: { soft: "var(--color-warning-soft)", strong: "var(--color-warning)" },
+  marketing: { soft: "var(--color-info-soft)", strong: "var(--color-info)" },
+  integration: { soft: "var(--color-canvas-sunken)", strong: "var(--color-ink-soft)" },
+  ia: { soft: "var(--color-brand-soft)", strong: "var(--color-brand-active)" },
+  governance: { soft: "var(--color-canvas-sunken)", strong: "var(--color-ink-soft)" },
+  other: { soft: "var(--color-canvas-sunken)", strong: "var(--color-ink-muted)" },
+};
 
 export function buildPainelTabs(ctx) {
   const {
@@ -106,16 +128,23 @@ export function buildPainelTabs(ctx) {
       ))}
     </div>
   );
+  // Atividade recente já vem ENRIQUECIDA da API (title, category, icon, entity.href).
   const activityList = (
     <div className={styles.miniList}>
       {recentActivity.map((entry) => {
-        const actor = users.find((u) => u.id === entry.userId);
-        const href = ENTITY_HREF[entry.entityType]?.(entry.entityId);
-        const entityLabel = (ENTITY_TYPE_LABELS[entry.entityType] || entry.entityType || "").toLowerCase();
-        const actionLabel = (ACTION_LABELS[entry.action] || entry.action).toLowerCase();
-        const title = entry.action === "LOGIN" ? `${actor?.name || "Sistema"} ${actionLabel}` : `${actor?.name || "Sistema"} ${actionLabel} ${entityLabel}`;
+        const c = ACTIVITY_CAT_COLOR[entry.category] || ACTIVITY_CAT_COLOR.other;
         return (
-          <MiniRow key={entry.id} icon={ACTION_ICON[entry.action] || "document"} title={title} subtitle={formatDateTime(entry.occurredAt)} right={href ? <Link href={href} className={styles.activityLink}>ver</Link> : null} />
+          <MiniRow
+            key={entry.id}
+            icon={entry.icon || "document"}
+            iconStyle={{ background: c.soft, color: c.strong }}
+            avatar={entry.actor?.id ? (
+              <UserAvatar name={entry.actor.name || entry.actorName} avatarUrl={entry.actor.avatarUrl} userId={entry.actor.id} size="sm" />
+            ) : null}
+            title={entry.title}
+            subtitle={entry.detail ? `${formatDateTime(entry.occurredAt)} · ${entry.detail}` : formatDateTime(entry.occurredAt)}
+            right={entry.entity?.href ? <Link href={entry.entity.href} className={styles.activityLink}>ver</Link> : null}
+          />
         );
       })}
     </div>
@@ -145,11 +174,15 @@ export function buildPainelTabs(ctx) {
       <div className={can.opportunities ? styles.tabTwo : undefined}>
         {can.opportunities ? (
           <Card title="Ações vencidas" subtitle={overdueOpportunities.length === 0 ? "Nenhuma pendência no momento" : "Oportunidades com próxima ação atrasada"}>
-            {overdueOpportunities.length === 0 ? <p className={styles.emptyText}>Nenhuma ação vencida — bom trabalho.</p> : overdueList}
+            {overdueOpportunities.length === 0 ? (
+              <EmptyState variant="done" title="Tudo em dia" description="Nenhuma ação vencida no momento — bom trabalho." compact />
+            ) : overdueList}
           </Card>
         ) : null}
-        <Card title="Atividade recente" subtitle="Últimas movimentações do sistema">
-          {recentActivity.length === 0 ? <p className={styles.emptyText}>Nenhuma atividade registrada ainda.</p> : activityList}
+        <Card title="Atividade recente" subtitle="Últimas movimentações da equipe">
+          {recentActivity.length === 0 ? (
+            <EmptyState variant="activity" title="Sem atividade recente" description="As ações da equipe (cadastros, atualizações e mais) aparecem aqui." compact />
+          ) : activityList}
         </Card>
       </div>
     </div>
@@ -166,18 +199,18 @@ export function buildPainelTabs(ctx) {
       ]} />
       <div className={styles.tab8_4}>
         <Card title="Imóveis por tipo" subtitle="Alterne a visualização" className={styles.fillV}>
-          {propertiesByTypeChart.length ? <SwitchableChart items={propertiesByTypeChart} defaultType="donut" /> : <p className={styles.emptyText}>Nenhum imóvel cadastrado ainda.</p>}
+          {propertiesByTypeChart.length ? <SwitchableChart items={propertiesByTypeChart} defaultType="donut" /> : <EmptyState compact title="Nenhum imóvel cadastrado ainda." />}
         </Card>
         <Card title="Disponibilidade" subtitle="Status do portfólio" className={styles.fillDonut}>
-          {statusChart.length ? <PieChart items={statusChart} donut /> : <p className={styles.emptyText}>Sem imóveis para exibir.</p>}
+          {statusChart.length ? <PieChart items={statusChart} donut /> : <EmptyState compact title="Sem imóveis para exibir." />}
         </Card>
       </div>
       <div className={styles.tabTwo}>
         <Card title="Imóveis por cidade" subtitle="Onde está o portfólio" className={styles.fillV}>
-          {propertiesByCity.length ? <BarList items={propertiesByCity} /> : <p className={styles.emptyText}>Sem cidades cadastradas ainda.</p>}
+          {propertiesByCity.length ? <BarList items={propertiesByCity} /> : <EmptyState compact title="Sem cidades cadastradas ainda." />}
         </Card>
         <Card title="Valor por tipo" subtitle="Soma das ofertas ativas" className={styles.fillV}>
-          {valueByType.length ? <BarList items={valueByType} /> : <p className={styles.emptyText}>Sem ofertas ativas cadastradas.</p>}
+          {valueByType.length ? <BarList items={valueByType} /> : <EmptyState compact title="Sem ofertas ativas cadastradas." />}
         </Card>
       </div>
       <Card title="Últimos mexidos" subtitle="Imóveis atualizados recentemente">
@@ -198,14 +231,14 @@ export function buildPainelTabs(ctx) {
       <div className={styles.tab8_4}>
         <Card title="Contatos por papel" subtitle="Clientes, proprietários, locatários e fornecedores" className={styles.fillV}>
           <Headline value={`${peopleTotal.toLocaleString("pt-BR")} contatos`} />
-          {peopleByRoleChart.length ? <ColumnChart items={peopleByRoleChart} /> : <p className={styles.emptyText}>Sem papéis cadastrados ainda.</p>}
+          {peopleByRoleChart.length ? <ColumnChart items={peopleByRoleChart} /> : <EmptyState compact title="Sem papéis cadastrados ainda." />}
         </Card>
         <Card title="Pessoa física × jurídica" subtitle="Composição da base" className={styles.fillDonut}>
-          {peopleTotal > 0 ? <PieChart items={pfpjChart} donut /> : <p className={styles.emptyText}>Nenhum contato cadastrado ainda.</p>}
+          {peopleTotal > 0 ? <PieChart items={pfpjChart} donut /> : <EmptyState compact title="Nenhum contato cadastrado ainda." />}
         </Card>
       </div>
       <Card title="Cadastrados recentemente" subtitle="Últimos contatos adicionados">
-        {recentPeople.length === 0 ? <p className={styles.emptyText}>Nenhum contato cadastrado ainda.</p> : (
+        {recentPeople.length === 0 ? <EmptyState compact title="Nenhum contato cadastrado ainda." /> : (
           <div className={styles.miniList}>
             {recentPeople.map((p) => (
               <MiniRow key={p.id} href={`/painel/pessoas/${p.id}`} avatarName={p.legalName} title={p.legalName} subtitle={p.personType === "PF" ? "Pessoa física" : "Pessoa jurídica"} right={<Badge tone={STATUS_TONE[p.status] || "neutral"}>{STATUS_LABELS[p.status] || p.status}</Badge>} />
@@ -236,10 +269,10 @@ export function buildPainelTabs(ctx) {
       </div>
       <div className={styles.tabTwo}>
         <Card title="Oportunidades por etapa" subtitle="Distribuição no funil" className={styles.fillV}>
-          {oppByStageChart.length ? <BarList items={oppByStageChart} /> : <p className={styles.emptyText}>Nenhuma oportunidade cadastrada ainda.</p>}
+          {oppByStageChart.length ? <BarList items={oppByStageChart} /> : <EmptyState compact title="Nenhuma oportunidade cadastrada ainda." />}
         </Card>
         <Card title="Ações vencidas" subtitle="Precisam de retorno imediato">
-          {overdueOpportunities.length === 0 ? <p className={styles.emptyText}>Nenhuma ação vencida.</p> : overdueList}
+          {overdueOpportunities.length === 0 ? <EmptyState compact title="Nenhuma ação vencida." /> : overdueList}
         </Card>
       </div>
     </div>
@@ -256,14 +289,14 @@ export function buildPainelTabs(ctx) {
       ]} />
       <div className={styles.tab8_4}>
         <Card title="Radares com mais matches" subtitle="Top perfis de busca" className={styles.fillV}>
-          {radarMatchesTop.length ? <BarList items={radarMatchesTop} /> : <p className={styles.emptyText}>Nenhum radar com match no momento.</p>}
+          {radarMatchesTop.length ? <BarList items={radarMatchesTop} /> : <EmptyState compact title="Nenhum radar com match no momento." />}
         </Card>
         <Card title="Cobertura" subtitle="Perfis com e sem resultado" className={styles.fillDonut}>
-          {radars.length ? <PieChart items={coberturaChart} donut /> : <p className={styles.emptyText}>Nenhum radar cadastrado ainda.</p>}
+          {radars.length ? <PieChart items={coberturaChart} donut /> : <EmptyState compact title="Nenhum radar cadastrado ainda." />}
         </Card>
       </div>
       <Card title="Radares recentes" subtitle="Perfis de busca e resultados">
-        {recentRadars.length === 0 ? <p className={styles.emptyText}>Nenhum radar cadastrado ainda.</p> : (
+        {recentRadars.length === 0 ? <EmptyState compact title="Nenhum radar cadastrado ainda." /> : (
           <div className={styles.miniList}>
             {recentRadars.map((r) => {
               const matches = matchRadarToProperties(r, properties);
@@ -291,16 +324,16 @@ export function buildPainelTabs(ctx) {
       ].filter(Boolean)} />
       <div className={styles.tab8_4}>
         <Card title="Unidades por empresa" subtitle="Distribuição de filiais" className={styles.fillV}>
-          {unitsByCompanyChart.length ? <ColumnChart items={unitsByCompanyChart} /> : <p className={styles.emptyText}>Sem unidades cadastradas.</p>}
+          {unitsByCompanyChart.length ? <ColumnChart items={unitsByCompanyChart} /> : <EmptyState compact title="Sem unidades cadastradas." />}
         </Card>
         <Card title="Usuários por empresa" subtitle="Equipe vinculada" className={styles.fillDonut}>
-          {can.users && usersByCompanyChart.some((x) => x.value > 0) ? <PieChart items={usersByCompanyChart} donut /> : <p className={styles.emptyText}>Equipe por empresa indisponível.</p>}
+          {can.users && usersByCompanyChart.some((x) => x.value > 0) ? <PieChart items={usersByCompanyChart} donut /> : <EmptyState compact title="Equipe por empresa indisponível." />}
         </Card>
       </div>
       <div className={styles.tabTrio}>
         {companyCards.length ? companyCards.map((c) => (
           <CompanyCard key={c.id} href={`/painel/empresas/${c.id}`} name={c.name} units={c.units} users={c.users} active={c.active} />
-        )) : <p className={styles.emptyText}>Nenhuma empresa cadastrada ainda.</p>}
+        )) : <EmptyState compact title="Nenhuma empresa cadastrada ainda." />}
       </div>
     </div>
   );
@@ -316,10 +349,10 @@ export function buildPainelTabs(ctx) {
       ]} />
       <div className={styles.tab8_4}>
         <Card title="Usuários por papel" subtitle="Distribuição de acessos" className={styles.fillV}>
-          {usersByRoleChart.length ? <ColumnChart items={usersByRoleChart} /> : <p className={styles.emptyText}>Sem papéis cadastrados.</p>}
+          {usersByRoleChart.length ? <ColumnChart items={usersByRoleChart} /> : <EmptyState compact title="Sem papéis cadastrados." />}
         </Card>
         <Card title="Ativos × suspensos" subtitle="Situação das contas" className={styles.fillDonut}>
-          {users.length ? <PieChart items={ativosChart} donut /> : <p className={styles.emptyText}>Nenhum usuário cadastrado ainda.</p>}
+          {users.length ? <PieChart items={ativosChart} donut /> : <EmptyState compact title="Nenhum usuário cadastrado ainda." />}
         </Card>
       </div>
       <Card title="Equipe com acesso" subtitle="Usuários do sistema">

@@ -1,3 +1,4 @@
+import Icon from "@/components/atoms/Icon/Icon";
 import styles from "./Pagination.module.css";
 
 function buildPageWindow(page, totalPages) {
@@ -41,6 +42,7 @@ export default function Pagination({
   return (
     <nav className={styles.wrap} aria-label="Paginação">
       <button className={styles.step} disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <Icon name="chevronRight" size={15} className={styles.stepIconPrev} />
         Anterior
       </button>
       <ul className={styles.pages}>
@@ -64,6 +66,7 @@ export default function Pagination({
       </ul>
       <button className={styles.step} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
         Próxima
+        <Icon name="chevronRight" size={15} />
       </button>
       {showPageSize && (
         <label className={styles.pageSize}>

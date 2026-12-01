@@ -4,6 +4,7 @@
 // versão PUBLICADA do modelo (a que gera o contrato); "Ver rascunho" mostra, só para consulta, a versão em rascunho.
 import Card from "@/components/molecules/Card/Card";
 import Button from "@/components/atoms/Button/Button";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { describeCondition } from "@/app/painel/contratos/clausulas/ClauseConditionEditor";
 import { TEMPLATE_VERSION_STATUS_LABELS } from "@/lib/labels/juridico";
 import styles from "./page.module.css";
@@ -21,7 +22,7 @@ function ClauseLists({ preview, testid }) {
     <div className={styles.clausePreview} data-testid={testid}>
       <p className={styles.clauseReason} data-testid={`${testid}-version`}>{versionText(preview)}</p>
       <p className={styles.clausePreviewHeading}>Vão entrar ({preview.included.length})</p>
-      {preview.included.length === 0 ? <p className={styles.emptyText}>Nenhuma cláusula.</p> : null}
+      {preview.included.length === 0 ? <EmptyState compact title="Nenhuma cláusula." /> : null}
       <ul className={styles.clauseList}>
         {preview.included.map((c) => (
           <li key={c.contractClauseId} data-testid="clause-included">

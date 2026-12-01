@@ -22,6 +22,7 @@ import NatureBadge from "@/components/molecules/NatureBadge/NatureBadge";
 import BankLogo from "@/components/atoms/BankLogo/BankLogo";
 import Avatar from "@/components/atoms/Avatar/Avatar";
 import Modal from "@/components/organisms/Modal/Modal";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import {
   ENTRY_NATURE_LABELS,
   ENTRY_STATUS_LABELS,
@@ -309,7 +310,7 @@ export default function LancamentosPage() {
               </Card>
               <Card title="Vencidas" subtitle={`${overdueCount} lançamento(s) com vencimento no passado`}>
                 {overdueEntries.length === 0 ? (
-                  <p className={styles.emptyText}>Nenhuma conta vencida.</p>
+                  <EmptyState compact variant="done" title="Nenhuma conta vencida." />
                 ) : (
                   <ul className={styles.sideList}>
                     {overdueEntries.map((e) => (

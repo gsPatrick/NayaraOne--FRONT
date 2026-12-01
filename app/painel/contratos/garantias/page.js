@@ -11,6 +11,7 @@ import Select from "@/components/atoms/Select/Select";
 import StatTile from "@/components/molecules/StatTile/StatTile";
 import Icon from "@/components/atoms/Icon/Icon";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import Alert from "@/components/molecules/Alert/Alert";
 import StickyActionBar from "@/components/organisms/StickyActionBar/StickyActionBar";
 import ContractsNavMenu from "@/components/molecules/ContractsNavMenu/ContractsNavMenu";
@@ -119,7 +120,7 @@ export default function GarantiasPage() {
 
         <AsyncState result={listQuery} loadingLabel="Carregando garantias..." emptyTitle="Nenhuma garantia cadastrada" emptyDescription="Cadastre a primeira garantia de um contrato." emptyAction={{ label: "Nova garantia", href: "/painel/contratos/garantias/novo" }}>
         {filtered.length === 0 ? (
-          <p className={styles.emptyText}>Nenhuma garantia encontrada.</p>
+          <EmptyState compact variant="search" title="Nenhuma garantia encontrada." />
         ) : (
           <div className={styles.cardsGrid}>
             {pageItems.map((g) => {

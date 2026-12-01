@@ -6,7 +6,7 @@ import Card from "@/components/molecules/Card/Card";
 import Table from "@/components/organisms/Table/Table";
 import RowActions from "@/components/molecules/RowActions/RowActions";
 import Avatar from "@/components/atoms/Avatar/Avatar";
-import Badge from "@/components/atoms/Badge/Badge";
+import UserAvatar from "@/components/molecules/UserAvatar/UserAvatar";
 import Icon from "@/components/atoms/Icon/Icon";
 import Button from "@/components/atoms/Button/Button";
 import Select from "@/components/atoms/Select/Select";
@@ -16,47 +16,42 @@ import SearchInput from "@/components/molecules/SearchInput/SearchInput";
 import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import Pagination from "@/components/molecules/Pagination/Pagination";
 import { SkeletonDetail } from "@/components/molecules/SkeletonPatterns/SkeletonPatterns";
-import { listAuditLog } from "@/lib/api/audit";
+import { fetchActivityFeed, getAuditLogEntry } from "@/lib/api/audit";
 import { apiFetch } from "@/lib/api/client";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import ConfirmAction from "@/components/molecules/ConfirmAction/ConfirmAction";
-import { entityTypeLabel, actionVerb, ACTION_TONE, ACTION_ICON } from "@/lib/audit/labels";
-import { activityTitle, activitySearchText, collapseRepeated } from "@/lib/audit/activityPresent";
+import { entityTypeLabel } from "@/lib/audit/labels";
 import { summarizeChanges } from "@/lib/audit/humanize";
+import { activityColor } from "@/lib/audit/activityColors";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { formatDateTime } from "@/lib/format";
 import styles from "./page.module.css";
 
 // Entidades cuja reversão já existe como rota própria e segura no domínio dono do registro —
-// "cancelar" na tela de Atividades é só um atalho pra essas rotas, nunca uma reescrita
-// genérica do before_json (isso contornaria os gates de máquina de estado do Contract e a
-// imutabilidade do ledger financeiro, os dois garantidos nas próprias features de domínio).
+// "cancelar" na tela de Atividades é só um atalho pra essas rotas, nunca uma reescrita genérica.
 const REVERSIBLE_ENTITY_TYPES = {
-  // Guia M4 §8: o estorno é PEDIDO (finance:reverse + MFA) e só é lançado quando outra pessoa aprova o caso em Financeiro → Aprovações.
   FinancialEntry: {
     label: "Pedir estorno do lançamento",
     permission: "finance:reverse",
     doneMessage: "Estorno pedido. Ele só é lançado quando outra pessoa aprovar, em Financeiro → Aprovações (Estornos pendentes).",
     impactPath: (entityId) => `/finance/entries/${entityId}/impact`,
-    // M9-D852 (linha 2): o estorno leva a confirmação nível 3 (impacto, código digitado e justificativa) do ConfirmAction.
     run: (entityId, reason, confirmation) => apiFetch(`/finance/entries/${entityId}/reverse`, { method: "POST", body: { reason, confirmation } }),
   },
-  // Contract saiu (fechamento do Marco 5): "Cancelado" deixou de ser etapa do contrato no livro (Guia §3) e a API
-  // recusa a transição com 409. Contrato não é desfeito por aqui: antes da aprovação volta para rascunho e, depois de
-  // ativo, é rescindido e encerrado — sempre pela página de detalhe do contrato, com as travas da máquina de estados.
 };
 
 export default function AtividadesPage() {
-  // M9-D940: carregando, erro, sem acesso e sem conexão vêm do padrão único de estados.
-  // O filtro por entidade vai ao servidor: a lista geral tem teto de 1000 linhas e linhas repetidas do sistema
-  // empurravam uma alteração de parâmetro para fora dela (M9-D852, reabertura F05).
   const [entityFilter, setEntityFilter] = useState("");
   const knownTypes = useRef(new Set());
+  // Atividade JÁ ENRIQUECIDA pela API (nome de quem fez, ação clara, nome/categoria da entidade).
+  // meaningful=false: a página de Atividades mostra tudo (inclusive eventos de sistema), diferente do card do painel.
   const activitiesQuery = useAsyncState(async () => {
-    const [logEntries, apiUsers] = await Promise.all([listAuditLog(entityFilter ? { entityType: entityFilter } : {}), apiFetch("/users")]);
-    (logEntries || []).forEach((e) => knownTypes.current.add(e.entityType));
-    return { entries: logEntries || [], users: apiUsers || [] };
+    const [feedEntries, apiUsers] = await Promise.all([
+      fetchActivityFeed({ meaningful: false, limit: 300, entityType: entityFilter || undefined }),
+      apiFetch("/users"),
+    ]);
+    (feedEntries || []).forEach((e) => { if (e.entity?.type) knownTypes.current.add(e.entity.type); });
+    return { entries: feedEntries || [], users: apiUsers || [] };
   }, { key: `atividades:${entityFilter}`, deps: [entityFilter], isEmpty: () => false });
   const entries = useMemo(() => activitiesQuery.data?.entries || [], [activitiesQuery.data]);
   const users = useMemo(() => activitiesQuery.data?.users || [], [activitiesQuery.data]);
@@ -66,9 +61,7 @@ export default function AtividadesPage() {
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    setPage(1);
-  }, [pageSize]);
+  useEffect(() => { setPage(1); }, [pageSize]);
 
   const load = activitiesQuery.reload;
 
@@ -77,24 +70,20 @@ export default function AtividadesPage() {
   }
 
   const entityTypes = useMemo(() => {
-    const all = new Set([...knownTypes.current, ...entries.map((e) => e.entityType)]);
+    const all = new Set([...knownTypes.current, ...entries.map((e) => e.entity?.type).filter(Boolean)]);
     return [...all].sort((a, b) => entityTypeLabel(a).localeCompare(entityTypeLabel(b), "pt-BR"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matching = entries.filter((e) => {
-      if (entityFilter && e.entityType !== entityFilter) return false;
+    return entries.filter((e) => {
+      if (entityFilter && e.entity?.type !== entityFilter) return false;
       if (!q) return true;
-      const actorName = userOf(e.userId)?.name || "";
-      // FIX (reportado pela cliente 18/09/2026, item 12): não dava pra localizar uma auditoria
-      // colando o ID do contrato/imóvel/entidade na busca — entityId não entrava na busca.
-      return activitySearchText(e, actorName).includes(q);
+      const haystack = [e.title, e.actorName, e.entity?.name, e.entity?.label, e.detail, e.entity?.id].filter(Boolean).join(" ").toLowerCase();
+      return haystack.includes(q);
     });
-    return collapseRepeated(matching);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, query, entityFilter, users]);
+  }, [entries, query, entityFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -103,31 +92,30 @@ export default function AtividadesPage() {
     {
       key: "actor",
       label: "Quem executou",
-      render: (row) => {
-        const actor = userOf(row.userId);
-        return (
-          <div className={styles.actorCell}>
-            <Avatar name={actor?.name || "Sistema"} size="sm" />
-            <span>{actor?.name || "Sistema (automático)"}</span>
-          </div>
-        );
-      },
+      render: (row) => (
+        <div className={styles.actorCell}>
+          {row.actor?.id ? (
+            <UserAvatar name={row.actorName || "Sistema"} avatarUrl={row.actor?.avatarUrl} userId={row.actor.id} size="sm" />
+          ) : (
+            <Avatar name={row.actorName || "Sistema"} size="sm" />
+          )}
+          <span>{row.actorName || "Sistema (automático)"}</span>
+        </div>
+      ),
     },
     {
       key: "reason",
       label: "O que executou",
       render: (row) => {
-        const verb = actionVerb(row.action);
-        const tone = ACTION_TONE[verb];
-        const toneClass = tone === "danger" ? styles.whatIcon_danger : tone === "warning" ? styles.whatIcon_warning : "";
+        const c = activityColor(row.category);
         return (
           <div className={styles.whatCell}>
-            <span className={[styles.whatIcon, toneClass].filter(Boolean).join(" ")}>
-              <Icon name={ACTION_ICON[verb] || "pencil"} size={14} />
+            <span className={styles.whatIcon} style={{ background: c.soft, color: c.strong }}>
+              <Icon name={row.icon || "document"} size={14} />
             </span>
             <div className={styles.whatInfo}>
-              <span className={styles.whatReason}>{activityTitle(row)}{row.repeticoes > 1 ? ` (${row.repeticoes} vezes seguidas)` : ""}</span>
-              <span className={styles.whatEntity}>{entityTypeLabel(row.entityType)}</span>
+              <span className={styles.whatReason}>{row.title}</span>
+              <span className={styles.whatEntity}>{row.detail || (row.entity ? entityTypeLabel(row.entity.type) : "")}</span>
             </div>
           </div>
         );
@@ -162,40 +150,33 @@ export default function AtividadesPage() {
         </div>
 
         <AsyncState result={activitiesQuery} loadingLabel="Carregando atividades...">
-        {filtered.length === 0 ? (
-          <EmptyState icon="clock" title="Nenhuma atividade encontrada" description="Ajuste os filtros ou tente outra busca." />
-        ) : (
-          <>
-            <Table columns={columns} rows={pageItems} emptyMessage="Nenhuma atividade encontrada." />
-            <div className={styles.paginationRow}>
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onChange={setPage}
-                pageSize={pageSize}
-                pageSizeOptions={[5, 10, 15, 20, 25]}
-                onPageSizeChange={setPageSize}
-              />
-            </div>
-          </>
-        )}
+          {filtered.length === 0 ? (
+            <EmptyState variant="activity" title="Nenhuma atividade encontrada" description="Ajuste os filtros ou tente outra busca." />
+          ) : (
+            <>
+              <Table columns={columns} rows={pageItems} emptyMessage="Nenhuma atividade encontrada." />
+              <div className={styles.paginationRow}>
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  onChange={setPage}
+                  pageSize={pageSize}
+                  pageSizeOptions={[5, 10, 15, 20, 25]}
+                  onPageSizeChange={setPageSize}
+                />
+              </div>
+            </>
+          )}
         </AsyncState>
       </Card>
 
       {selected ? (
         <ActivityDetailModal
           entry={selected}
-          actor={userOf(selected.userId)}
+          actor={userOf(selected.actor?.id)}
           onClose={() => setSelected(null)}
-          onBlocked={() => {
-            setSelected(null);
-            load();
-          }}
-          onReverted={(message) => {
-            setSelected(null);
-            setNotice(message || "");
-            load();
-          }}
+          onBlocked={() => { setSelected(null); load(); }}
+          onReverted={(message) => { setSelected(null); setNotice(message || ""); load(); }}
         />
       ) : null}
     </AppShell>
@@ -203,34 +184,40 @@ export default function AtividadesPage() {
 }
 
 function ActivityDetailModal({ entry, actor, onClose, onBlocked, onReverted }) {
-  // M9-D852: bloquear acesso (linha 6) e estornar/cancelar (linhas 1 e 2) abrem o ConfirmAction, que mostra o impacto calculado pelo servidor.
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [confirmRevert, setConfirmRevert] = useState(false);
 
-  const changes = summarizeChanges(entry.beforeJson, entry.afterJson, entry.entityType);
-  const reversible = REVERSIBLE_ENTITY_TYPES[entry.entityType];
-  const canRevert = reversible && hasPermission(reversible.permission) && entry.entityId;
-  const canBlockUser = hasPermission("users:update") && entry.userId && actor?.status !== "SUSPENDED";
+  // O registro CRU (before/after, entityType/entityId/userId) vem por id — a lista exibe o enriquecido,
+  // mas o detalhe/estorno/bloqueio precisam dos campos originais.
+  const rawQuery = useAsyncState(() => getAuditLogEntry(entry.id), { key: `audit:${entry.id}`, deps: [entry.id], isEmpty: () => false });
+  const raw = rawQuery.data;
+
+  const changes = raw ? summarizeChanges(raw.beforeJson, raw.afterJson, raw.entityType) : [];
+  const reversible = raw ? REVERSIBLE_ENTITY_TYPES[raw.entityType] : null;
+  const canRevert = reversible && hasPermission(reversible.permission) && raw?.entityId;
+  const canBlockUser = hasPermission("users:update") && raw?.userId && actor?.status !== "SUSPENDED";
 
   async function handleBlock(confirmation) {
-    await apiFetch(`/users/${entry.userId}/deactivate`, { method: "PATCH", body: { status: "SUSPENDED", confirmation } });
+    await apiFetch(`/users/${raw.userId}/deactivate`, { method: "PATCH", body: { status: "SUSPENDED", confirmation } });
     onBlocked();
   }
 
   async function handleRevert(confirmation) {
-    await reversible.run(entry.entityId, confirmation.justification || `Revertido via tela de Atividades — registro ${entry.id}.`, confirmation);
+    await reversible.run(raw.entityId, confirmation.justification || `Revertido via tela de Atividades — registro ${entry.id}.`, confirmation);
     onReverted(reversible.doneMessage);
   }
 
   return (
     <Modal open onClose={onClose} title="Detalhes da atividade">
       <div className={styles.detailWrap}>
-        <div className={styles.detailRow}><dt>Quem</dt><dd>{actor?.name || "Sistema (automático)"} {actor?.email ? `— ${actor.email}` : ""}</dd></div>
-        <div className={styles.detailRow}><dt>O que</dt><dd>{activityTitle(entry)}</dd></div>
-        <div className={styles.detailRow}><dt>Onde</dt><dd>{entityTypeLabel(entry.entityType)}</dd></div>
+        <div className={styles.detailRow}><dt>Quem</dt><dd>{entry.actorName || "Sistema (automático)"} {actor?.email ? `— ${actor.email}` : ""}</dd></div>
+        <div className={styles.detailRow}><dt>O que</dt><dd>{entry.title}</dd></div>
+        <div className={styles.detailRow}><dt>Onde</dt><dd>{entry.entity ? entityTypeLabel(entry.entity.type) : "—"}{entry.entity?.name ? ` · ${entry.entity.name}` : ""}</dd></div>
         <div className={styles.detailRow}><dt>Quando</dt><dd>{formatDateTime(entry.occurredAt)}</dd></div>
 
-        {changes.length > 0 ? (
+        {rawQuery.loading ? (
+          <SkeletonDetail />
+        ) : changes.length > 0 ? (
           <div className={styles.changesSection}>
             <p className={styles.jsonLabel}>{changes[0]?.isNew ? "Dados cadastrados" : "O que mudou"}</p>
             <ul className={styles.changesList}>
@@ -257,7 +244,7 @@ function ActivityDetailModal({ entry, actor, onClose, onBlocked, onReverted }) {
 
           {canBlockUser ? (
             <Button variant="danger" size="sm" onClick={() => setConfirmBlock(true)}>
-              <Icon name="ban" size={14} /> Bloquear acesso de {actor?.name}
+              <Icon name="ban" size={14} /> Bloquear acesso de {entry.actorName}
             </Button>
           ) : null}
 
@@ -269,30 +256,30 @@ function ActivityDetailModal({ entry, actor, onClose, onBlocked, onReverted }) {
             ) : (
               <p className={styles.emptyText}>Você não tem permissão para reverter este tipo de registro.</p>
             )
-          ) : (
+          ) : !rawQuery.loading ? (
             <p className={styles.emptyText}>
-              Não existe reversão automática para “{entityTypeLabel(entry.entityType)}” — correções para este tipo de registro
-              precisam ser feitas diretamente na tela do módulo correspondente.
+              Não existe reversão automática para “{entry.entity ? entityTypeLabel(entry.entity.type) : "este registro"}” — correções para este
+              tipo de registro precisam ser feitas diretamente na tela do módulo correspondente.
             </p>
-          )}
+          ) : null}
         </div>
       </div>
 
       <ConfirmAction
         open={confirmBlock}
         onClose={() => setConfirmBlock(false)}
-        title={`Bloquear o acesso de ${actor?.name || "este usuário"}`}
+        title={`Bloquear o acesso de ${entry.actorName || "este usuário"}`}
         confirmLabel="Confirmar bloqueio"
-        target={{ method: "GET", path: `/users/${entry.userId}/impact` }}
+        target={{ method: "GET", path: raw ? `/users/${raw.userId}/impact` : "" }}
         onConfirm={handleBlock}
       />
-      {reversible && entry.entityId ? (
+      {reversible && raw?.entityId ? (
         <ConfirmAction
           open={confirmRevert}
           onClose={() => setConfirmRevert(false)}
           title={reversible.label}
           confirmLabel="Confirmar"
-          target={{ method: "GET", path: reversible.impactPath(entry.entityId) }}
+          target={{ method: "GET", path: reversible.impactPath(raw.entityId) }}
           onConfirm={handleRevert}
         />
       ) : null}

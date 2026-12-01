@@ -50,6 +50,7 @@ import styles from "./page.module.css";
 import { OUTCOME_REASON_FIELD, toReasonOptions, ownerError, leadSourceError } from "./opportunityRules";
 import { LEAD_SOURCE_OPTIONS } from "@/lib/labels/leadSource";
 import OpportunityJourneyLinks from "./OpportunityJourneyLinks";
+import Link from "next/link";
 import OpportunityLeadSource from "./OpportunityLeadSource";
 
 import { lookupFallback } from "@/lib/asyncState/lookup";
@@ -430,6 +431,9 @@ function OpportunityDetailModal({ opportunity, stages, users = [], onSave, onClo
           <div className={styles.detailHeader}>
             <Badge tone={isClosed ? (opportunity.stage === "ganho" ? "success" : "danger") : "info"}>{stageLabel}</Badge>
             <Badge tone="neutral">{opportunity.propertyName}</Badge>
+            <Link href={`/painel/crm/${opportunity.id}`} className={styles.detailFullPageLink}>
+              <Icon name="eye" size={14} /> Abrir página completa
+            </Link>
           </div>
           <p className={styles.detailMeta}>
             Responsável: {opportunity.repName} · Criada em {formatDateTime(opportunity.createdAt)}

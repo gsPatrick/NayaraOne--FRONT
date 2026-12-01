@@ -22,6 +22,17 @@
 }
 
 .detailHeader { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.detailFullPageLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  color: var(--color-brand-text);
+  text-decoration: none;
+}
+.detailFullPageLink:hover { text-decoration: underline; }
 .detailMeta { font-size: var(--text-body-sm); color: var(--color-ink-muted); margin-bottom: var(--space-4); }
 
 .detailSection { margin-bottom: var(--space-5); }

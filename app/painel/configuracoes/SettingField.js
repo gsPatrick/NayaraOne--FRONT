@@ -50,9 +50,8 @@ export default function SettingField({ field, value, onChange, id, helper, badge
     );
   }
 
-  const wide = type !== "boolean"; // toggle fica inline à direita; os demais controles ganham a própria linha
   return (
-    <div className={[styles.row, wide ? styles.rowWide : ""].filter(Boolean).join(" ")}>
+    <div className={styles.row}>
       <div className={styles.head}>
         <label htmlFor={fieldId} className={styles.label}>{field.label}</label>
         {badge ? <span className={styles.badge}>{badge}</span> : null}
@@ -61,9 +60,8 @@ export default function SettingField({ field, value, onChange, id, helper, badge
             <Icon name="chevronDown" size={15} />
           </button>
         ) : null}
-        {!wide ? <div className={styles.inlineControl}>{control}</div> : null}
       </div>
-      {wide ? <div className={styles.control}>{control}</div> : null}
+      <div className={styles.control}>{control}</div>
       {open && helper ? <p className={styles.helper}>{helper}</p> : null}
       {error ? <p className={styles.error}>{error}</p> : null}
     </div>

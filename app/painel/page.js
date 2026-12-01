@@ -22,11 +22,12 @@ import PieChart from "@/components/molecules/PieChart/PieChart";
 import ColumnChart from "@/components/molecules/ColumnChart/ColumnChart";
 import SwitchableChart from "@/components/molecules/SwitchableChart/SwitchableChart";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { loadPainelOverview } from "./loadPainelOverview";
 import { AVAILABILITY_STATUS_LABELS } from "@/lib/mock/properties";
 import { STAGES } from "@/lib/mock/opportunities";
-import { AUDIT_LOG } from "@/lib/mock/auditLog";
+import { fetchActivityFeed } from "@/lib/api/audit";
 import { ROLE_LABELS } from "@/lib/mock/people";
 import { matchRadarToProperties } from "@/lib/radarMatching";
 import { formatBRLCompact, isOverdue } from "@/lib/format";
@@ -81,7 +82,13 @@ export default function PainelPage() {
     [openOpportunities]
   );
   const radarsWithMatch = useMemo(() => radars.filter((r) => matchRadarToProperties(r, properties).length > 0), [radars, properties]);
-  const recentActivity = useMemo(() => [...AUDIT_LOG].sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt)).slice(0, 6), []);
+  // Atividade recente vem ENRIQUECIDA da API (GET /audit-log/feed) — não mais do mock.
+  const [recentActivity, setRecentActivity] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    fetchActivityFeed({ limit: 6 }).then((rows) => { if (alive) setRecentActivity(rows); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   // ---- Imóveis ----
   const propertiesByType = useMemo(() => {
@@ -287,10 +294,10 @@ export default function PainelPage() {
             {can.properties ? (
               <>
                 <Card title="Imóveis por tipo" subtitle="Alterne a visualização" className={styles.cFeature}>
-                  {propertiesByTypeChart.length ? <SwitchableChart items={propertiesByTypeChart} defaultType="donut" /> : <p className={styles.emptyText}>Nenhum imóvel cadastrado ainda.</p>}
+                  {propertiesByTypeChart.length ? <SwitchableChart items={propertiesByTypeChart} defaultType="donut" /> : <EmptyState compact title="Nenhum imóvel cadastrado ainda." />}
                 </Card>
                 <Card title="Portfólio por status" subtitle="Situação de disponibilidade" className={styles.cDonut}>
-                  {statusChart.length ? <PieChart items={statusChart} donut /> : <p className={styles.emptyText}>Sem imóveis para exibir.</p>}
+                  {statusChart.length ? <PieChart items={statusChart} donut /> : <EmptyState compact title="Sem imóveis para exibir." />}
                 </Card>
                 <Card title="Novos imóveis por mês" subtitle="Cadastros nos últimos 6 meses" className={styles.cWide}>
                   <AreaChart items={propertiesTrend} color="var(--color-brand)" />
@@ -309,7 +316,7 @@ export default function PainelPage() {
             ) : null}
             {can.people ? (
               <Card title="Contatos por papel" subtitle="Distribuição da base" className={styles.cWide}>
-                {peopleByRoleChart.length ? <ColumnChart items={peopleByRoleChart} /> : <p className={styles.emptyText}>Nenhum contato cadastrado ainda.</p>}
+                {peopleByRoleChart.length ? <ColumnChart items={peopleByRoleChart} /> : <EmptyState compact title="Nenhum contato cadastrado ainda." />}
               </Card>
             ) : null}
           </section>
@@ -348,7 +355,7 @@ export default function PainelPage() {
             <div className={styles.board}>
               <QualityGauge score={quality.score} text={quality.text} badges={quality.badges} />
               <div className={styles.notes}>
-                {notes.length > 0 ? notes.map((n) => <StickyNote key={n.id} note={n} />) : <p className={styles.emptyText}>Nenhuma nota neste filtro.</p>}
+                {notes.length > 0 ? notes.map((n) => <StickyNote key={n.id} note={n} />) : <EmptyState compact variant="search" title="Nenhuma nota neste filtro." />}
               </div>
             </div>
           </section>

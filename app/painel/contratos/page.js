@@ -8,6 +8,7 @@ import Card from "@/components/molecules/Card/Card";
 import Badge from "@/components/atoms/Badge/Badge";
 import Icon from "@/components/atoms/Icon/Icon";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import SwitchableChart from "@/components/molecules/SwitchableChart/SwitchableChart";
 import Button from "@/components/atoms/Button/Button";
 import StickyActionBar from "@/components/organisms/StickyActionBar/StickyActionBar";
@@ -88,7 +89,7 @@ export default function ContratosHubPage() {
           actions={<Link href="/painel/contratos/vistorias" className={styles.cardLink}>Ver todas</Link>}
         >
           {pendingInspections.length === 0 ? (
-            <p className={styles.emptyText}>Nenhuma vistoria pendente.</p>
+            <EmptyState compact variant="done" title="Nenhuma vistoria pendente." />
           ) : (
             <ul className={styles.list}>
               {pendingInspections.map((i) => (
@@ -112,7 +113,7 @@ export default function ContratosHubPage() {
           actions={<Link href="/painel/contratos/processos" className={styles.cardLink}>Ver todos</Link>}
         >
           {openCases.length === 0 ? (
-            <p className={styles.emptyText}>Nenhum processo aberto.</p>
+            <EmptyState compact variant="done" title="Nenhum processo aberto." />
           ) : (
             <ul className={styles.list}>
               {openCases.map((c) => (

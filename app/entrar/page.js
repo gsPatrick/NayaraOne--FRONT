@@ -1,4 +1,4 @@
-import AuthGate from "@/components/organisms/AuthGate/AuthGate";
+import AuthFlow from "@/components/organisms/AuthFlow/AuthFlow";
 
 export const metadata = {
   title: "Entrar — Nayara One",
@@ -6,5 +6,5 @@ export const metadata = {
 };
 
 export default function EntrarPage() {
-  return <AuthGate />;
+  return <AuthFlow />;
 }

@@ -10,6 +10,7 @@ import Button from "@/components/atoms/Button/Button";
 import Input from "@/components/atoms/Input/Input";
 import FormField from "@/components/molecules/FormField/FormField";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import useConfirm from "@/components/organisms/ConfirmDialog/useConfirm";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
 import { listReversalCases, approveReversalCase, rejectReversalCase } from "@/lib/api/financeApprovals";
@@ -74,7 +75,7 @@ export default function ReversalCasesCard({ currentUserId, userName, onNotice, o
       <Card title="Estornos pendentes" subtitle="O estorno só é lançado quando outra pessoa aprova o pedido. Quem pediu não decide.">
         <AsyncState result={casesQuery} loadingLabel="Carregando estornos pendentes...">
           {cases.length === 0 ? (
-            <p className={styles.emptyText}>Nenhum pedido de estorno aguardando aprovação.</p>
+            <EmptyState compact variant="done" title="Nenhum pedido de estorno aguardando aprovação." />
           ) : (
             <ul className={styles.list}>
               {cases.map((item) => {

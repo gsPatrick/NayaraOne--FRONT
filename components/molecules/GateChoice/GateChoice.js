@@ -1,4 +1,4 @@
-import Icon from "@/components/atoms/Icon/Icon";
+import Button from "@/components/atoms/Button/Button";
 import styles from "./GateChoice.module.css";
 
 export default function GateChoice({ onSelectStaff, onSelectClient }) {
@@ -6,30 +6,17 @@ export default function GateChoice({ onSelectStaff, onSelectClient }) {
     <div className={styles.wrap}>
       <div className={styles.heading}>
         <h1 className={styles.title}>Bem-vindo</h1>
-        <p className={styles.subtitle}>Selecione como você acessa o Nayara One.</p>
+        <p className={styles.subtitle}>Como você quer entrar?</p>
       </div>
 
-      <button type="button" className={styles.option} onClick={onSelectStaff}>
-        <span className={styles.optionIcon}>
-          <Icon name="building" size={20} />
-        </span>
-        <span className={styles.optionText}>
-          <span className={styles.optionTitle}>Sou da equipe</span>
-          <span className={styles.optionDesc}>Entrar com e-mail e senha</span>
-        </span>
-        <Icon name="chevronRight" size={18} className={styles.optionArrow} />
-      </button>
-
-      <button type="button" className={styles.option} onClick={onSelectClient}>
-        <span className={styles.optionIcon}>
-          <Icon name="document" size={20} />
-        </span>
-        <span className={styles.optionText}>
-          <span className={styles.optionTitle}>Sou cliente ou proprietário</span>
-          <span className={styles.optionDesc}>Acessar contrato, fatura ou informes</span>
-        </span>
-        <Icon name="chevronRight" size={18} className={styles.optionArrow} />
-      </button>
+      <div className={styles.actions}>
+        <Button variant="primary" size="lg" className={`${styles.cta} ${styles.ctaGold}`} onClick={onSelectStaff}>
+          Sou da equipe
+        </Button>
+        <Button variant="secondary" size="lg" className={styles.cta} onClick={onSelectClient}>
+          Sou cliente ou proprietário
+        </Button>
+      </div>
     </div>
   );
 }

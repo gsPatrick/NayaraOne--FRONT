@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/atoms/Avatar/Avatar";
 import Icon from "@/components/atoms/Icon/Icon";
+import UserAvatar from "@/components/molecules/UserAvatar/UserAvatar";
+import { useProfileModal } from "@/lib/context/ProfileModalContext";
 import LogoutButton from "@/components/molecules/LogoutButton/LogoutButton";
 import styles from "./UserMenu.module.css";
 
@@ -12,9 +14,10 @@ const ITEMS = [
   { label: "Configurações", href: "/painel/configuracoes", icon: "settings" },
 ];
 
-export default function UserMenu({ name = "Renata Souza", role = "Gerente" }) {
+export default function UserMenu({ name = "Renata Souza", role = "Gerente", avatarUrl = null, userId = null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const { openProfile } = useProfileModal();
 
   useEffect(() => {
     function onClick(event) {
@@ -40,14 +43,18 @@ export default function UserMenu({ name = "Renata Souza", role = "Gerente" }) {
         aria-expanded={open}
         aria-label="Menu do usuário"
       >
-        <Avatar name={name} size="sm" />
+        <Avatar name={name} src={avatarUrl} size="sm" />
         <Icon name="chevronDown" size={14} className={styles.chevron} />
       </button>
 
       {open ? (
         <div className={styles.menu} role="menu">
           <div className={styles.identity}>
-            <Avatar name={name} size="md" />
+            {userId ? (
+              <UserAvatar name={name} avatarUrl={avatarUrl} userId={userId} size="md" onOpenProfile={(id) => { setOpen(false); openProfile(id); }} />
+            ) : (
+              <Avatar name={name} src={avatarUrl} size="md" />
+            )}
             <div className={styles.identityText}>
               <span className={styles.identityName}>{name}</span>
               <span className={styles.identityRole}>{role}</span>

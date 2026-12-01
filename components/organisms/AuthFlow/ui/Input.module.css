@@ -1,0 +1,66 @@
+.wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  height: 52px;
+  padding: 0 var(--spacing-16);
+  background: var(--surface-card-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-inputs);
+  transition:
+    border-color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out);
+}
+
+.wrap:hover {
+  border-color: var(--border-strong);
+}
+
+.wrap:focus-within {
+  border-color: var(--color-signal-orange);
+  box-shadow: var(--focus-ring);
+}
+
+.wrap[data-invalid] {
+  border-color: var(--color-coral-red);
+}
+
+.prefix {
+  font-size: var(--text-body);
+  color: var(--text-muted);
+}
+
+.suffix {
+  display: inline-flex;
+  margin-right: calc(var(--spacing-8) * -1);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--text-body);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Autofill do navegador: troca o fundo azul/amarelo pelo branco do campo,
+   assim o preenchimento cobre o campo inteiro (sem o "vão" na borda). */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus,
+.input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-card-surface) inset;
+  box-shadow: 0 0 0 1000px var(--surface-card-surface) inset;
+  -webkit-text-fill-color: var(--text-primary);
+  caret-color: var(--text-primary);
+  transition: background-color 9999s ease-out 0s;
+}

@@ -10,6 +10,7 @@ import Icon from "@/components/atoms/Icon/Icon";
 import Button from "@/components/atoms/Button/Button";
 import Alert from "@/components/molecules/Alert/Alert";
 import AsyncState, { StaleLock } from "@/components/molecules/AsyncState/AsyncState";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { useCommissionsRepassesData } from "./useCommissionsRepassesData";
 import { SkeletonDetail } from "@/components/molecules/SkeletonPatterns/SkeletonPatterns";
 import SearchInput from "@/components/molecules/SearchInput/SearchInput";
@@ -347,7 +348,7 @@ export default function ComissoesRepassesPage() {
                   </Button>
                 </div>
                 {filteredCommissions.length === 0 ? (
-                  <p className={styles.emptyText}>Nenhuma comissão encontrada.</p>
+                  <EmptyState compact variant="search" title="Nenhuma comissão encontrada." />
                 ) : (
                   <ul className={styles.list}>
                     {pageItems.map((c) => {
@@ -409,7 +410,7 @@ export default function ComissoesRepassesPage() {
                     <Icon name="plus" size={16} /> Novo repasse
                   </Button>
                 </div>
-                {repasses.length === 0 ? <p className={styles.emptyText}>Nenhum repasse registrado.</p> : null}
+                {repasses.length === 0 ? <EmptyState compact title="Nenhum repasse registrado." /> : null}
                 <ul className={styles.list}>
                   {pageItems2.map((r) => {
                     const account = bankAccountOf(r.bankAccountId);
@@ -961,7 +962,7 @@ function AdjustmentsModal({ state, onClose }) {
           ) : state.error ? (
             <Alert tone="danger">{state.error}</Alert>
           ) : state.items.length === 0 ? (
-            <p className={styles.emptyText}>Nenhum ajuste registrado para esta comissão.</p>
+            <EmptyState compact title="Nenhum ajuste registrado para esta comissão." />
           ) : (
             <ul className={styles.list}>
               {state.items.map((adj, idx) => (
@@ -999,7 +1000,7 @@ function CompositionModal({ state, onClose }) {
           ) : state.error ? (
             <Alert tone="danger">{state.error}</Alert>
           ) : !state.data?.composition?.length ? (
-            <p className={styles.emptyText}>Nenhum lançamento-fonte registrado para este repasse.</p>
+            <EmptyState compact title="Nenhum lançamento-fonte registrado para este repasse." />
           ) : (
             <>
               <ul className={styles.list}>

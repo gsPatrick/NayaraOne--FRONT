@@ -40,8 +40,10 @@
   white-space: nowrap;
 }
 
-.title:focus { outline: none; } /* foco programático ao chegar na tela (não é controle) */
-.title:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: -2px; }
+/* O título recebe foco programático ao abrir a tela (orienta leitor de tela), mas é um
+   cabeçalho, não um controle — então nunca mostra anel de foco (aquela "barra" larga). */
+.title:focus,
+.title:focus-visible { outline: none; }
 
 .actions {
   display: flex;

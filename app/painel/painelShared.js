@@ -11,6 +11,7 @@ import Icon from "@/components/atoms/Icon/Icon";
 import Avatar from "@/components/atoms/Avatar/Avatar";
 import Badge from "@/components/atoms/Badge/Badge";
 import StatTile from "@/components/molecules/StatTile/StatTile";
+import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import { formatBRLCompact } from "@/lib/format";
 import styles from "./page.module.css";
 
@@ -155,13 +156,16 @@ export function Headline({ value, badge, tone = "success" }) {
 }
 
 // Linha de lista: vira <Link> quando há href (preserva as rotas reais), senão <div>.
-export function MiniRow({ href, icon, avatarName, title, subtitle, right }) {
+// `avatar` (nó pronto, ex.: UserAvatar clicável) tem prioridade sobre avatarName/icon.
+export function MiniRow({ href, icon, avatar, avatarName, title, subtitle, right, iconStyle }) {
   const inner = (
     <>
-      {avatarName ? (
+      {avatar ? (
+        avatar
+      ) : avatarName ? (
         <Avatar name={avatarName} size="sm" />
       ) : (
-        <span className={styles.miniIcon}><Icon name={icon} size={16} /></span>
+        <span className={styles.miniIcon} style={iconStyle}><Icon name={icon} size={16} /></span>
       )}
       <div className={styles.miniInfo}>
         <span className={styles.miniTitle}>{title}</span>
@@ -180,7 +184,7 @@ export function MiniRow({ href, icon, avatarName, title, subtitle, right }) {
 // ---------- Vitrine de imóveis (ÚLTIMOS MEXIDOS) — FOTO real via coverPhoto ----------
 export function PropertyShowcase({ items }) {
   if (!items || items.length === 0) {
-    return <p className={styles.emptyText}>Nenhum imóvel cadastrado ainda.</p>;
+    return <EmptyState compact title="Nenhum imóvel cadastrado ainda." />;
   }
   return (
     <div className={styles.recent}>

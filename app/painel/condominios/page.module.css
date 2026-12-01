@@ -20,6 +20,14 @@
 .nameMain { font-weight: 600; }
 .nameSub { font-size: var(--text-xs); color: var(--color-text-muted); }
 
+.rowButton {
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+.rowButton:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
 .fixedAlert {
   position: fixed;
   top: var(--space-4);

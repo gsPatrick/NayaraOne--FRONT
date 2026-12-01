@@ -113,7 +113,7 @@ export default function TemplateDetail({ template, clauses, users, onChanged }) 
 
         <h3 className={styles.name}>Cláusulas da versão {draft ? `${draft.versionNumber} (rascunho)` : published ? `${published.versionNumber} (publicada)` : latest ? latest.versionNumber : "atual"}</h3>
         {templateClauses.length === 0 ? (
-          <p className={styles.emptyText}>Nenhuma cláusula neste modelo ainda. Modelo sem cláusulas não pode ser publicado.</p>
+          <EmptyState compact title="Nenhuma cláusula neste modelo ainda. Modelo sem cláusulas não pode ser publicado." />
         ) : (
           <div className={styles.list}>
             {templateClauses.map((c) => (

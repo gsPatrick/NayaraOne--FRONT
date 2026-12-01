@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import AppShell from "@/components/organisms/AppShell/AppShell";
 import Button from "@/components/atoms/Button/Button";
 import Badge from "@/components/atoms/Badge/Badge";
-import Avatar from "@/components/atoms/Avatar/Avatar";
+import UserAvatar from "@/components/molecules/UserAvatar/UserAvatar";
 import Icon from "@/components/atoms/Icon/Icon";
 import Table from "@/components/organisms/Table/Table";
 import Modal from "@/components/organisms/Modal/Modal";
@@ -47,6 +47,7 @@ export default function UsuariosPage() {
         name: u.name,
         email: u.email,
         status: toDisplayStatus(u.status),
+        avatarUrl: u.avatarUrl || null,
         lastAccessAt: u.lastLoginAt,
         memberships: buildMemberships(u.id, apiMemberships || []),
       }));
@@ -88,7 +89,7 @@ export default function UsuariosPage() {
           }}
         >
           <div className={styles.userCell}>
-            <Avatar name={row.name} size="sm" />
+            <UserAvatar name={row.name} avatarUrl={row.avatarUrl} userId={row.id} size="sm" />
             <div className={styles.userText}>
               <span className={styles.userName}>{row.name}</span>
               <span className={styles.userEmail}>{row.email}</span>
