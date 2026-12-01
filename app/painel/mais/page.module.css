@@ -1,93 +1,196 @@
 .wrap {
-  max-width: 760px;
+  max-width: 920px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
+  gap: var(--space-10);
+}
+
+/* ── Hero: contexto + progresso ── */
+.hero {
+  display: grid;
+  grid-template-columns: 1.4fr 0.9fr;
+  gap: var(--space-8);
   align-items: center;
 }
 
-.intro {
-  max-width: 560px;
-  margin: 0 0 var(--space-8);
-  color: var(--color-ink-soft);
-  font-size: var(--text-body-sm);
-  text-align: center;
-  line-height: var(--leading-normal);
+.kicker {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-brand-active);
 }
 
-.roadmapList {
-  width: 100%;
+.heroTitle {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-h2);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+.gold {
+  background: linear-gradient(100deg, #e4b63f 0%, #c99322 60%, #a97d28 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.heroLead {
+  margin: 0;
+  max-width: 46ch;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+}
+
+.progressCard {
+  padding: var(--space-6);
+  background: var(--color-canvas-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(23, 19, 15, 0.04));
+}
+
+.progressNums {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-ink);
+}
+.progressNums strong {
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.progressNums span {
+  font-size: var(--text-body-lg);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.progressLabel {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: var(--text-body-sm);
+  color: var(--color-ink-soft);
+}
+
+.track {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-canvas-sunken);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, #e4b63f 0%, #c99322 100%);
+}
+
+.progressMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+/* ── Linha do tempo ── */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
-  margin-bottom: var(--space-6);
+  gap: var(--space-5);
 }
 
-.roadmapLink {
-  display: block;
-  color: inherit;
-}
-
-.banner {
+.item {
   position: relative;
+}
+/* conector vertical entre os nós (passa pelo centro do dot) */
+.item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 41px;
+  top: calc(100% - 1px);
+  height: calc(var(--space-5) + 2px);
+  width: 2px;
+  background: var(--color-border);
+  z-index: 0;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-6);
-  width: 100%;
-  padding: var(--space-6) var(--space-7);
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
   background: var(--color-canvas-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
   transition: border-color var(--duration-base) var(--ease-out-expo),
     transform var(--duration-base) var(--ease-out-expo),
     box-shadow var(--duration-base) var(--ease-out-expo);
 }
-
-.banner::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 5px;
-  background: var(--marco-accent, var(--color-ink-muted));
-}
-
-.roadmapLink:hover .banner {
-  border-color: var(--marco-accent, var(--color-brand-border));
+.card:hover {
   transform: translateY(-2px);
+  border-color: var(--color-brand-border, var(--color-brand));
   box-shadow: var(--shadow-md, 0 8px 24px rgba(23, 19, 15, 0.08));
 }
 
-.numero {
+/* nó numerado / status */
+.dot {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 60px;
-  height: 60px;
-  border-radius: var(--radius-md);
-  background: var(--marco-accent-soft, var(--color-canvas-sunken));
-  color: var(--marco-accent, var(--color-ink-muted));
-  font-family: var(--font-display, inherit);
-  font-size: 1.5rem;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  font-size: 1.1rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  background: var(--color-canvas-sunken);
+  color: var(--color-ink-muted);
+  border: 2px solid var(--color-border);
+}
+.item[data-status="concluido"] .dot {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  border-color: var(--color-success);
+}
+.item[data-status="homologacao"] .dot,
+.item[data-status="em_andamento"] .dot {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+}
+.item[data-status="planejado"] .dot {
+  border-style: dashed;
 }
 
-.body {
+.cardBody {
   flex: 1;
   min-width: 0;
 }
 
-.bodyHeader {
+.cardTop {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-3);
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
-.categoria {
+.marcoLabel {
   font-size: var(--text-caption);
   font-weight: 700;
   text-transform: uppercase;
@@ -96,21 +199,31 @@
 }
 
 .nome {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-body-lg, var(--text-body));
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-body-lg);
   font-weight: 700;
-  color: var(--color-ink);
   line-height: 1.3;
+  color: var(--color-ink);
 }
 
 .resumo {
   margin: 0;
   font-size: var(--text-body-sm);
-  color: var(--color-ink-soft);
   line-height: 1.6;
+  color: var(--color-ink-soft);
 }
 
-.arrow {
+.entregasMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.chev {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -121,21 +234,27 @@
   background: var(--color-canvas-sunken);
   color: var(--color-ink-muted);
   transition: background var(--duration-base) var(--ease-out-expo),
-    color var(--duration-base) var(--ease-out-expo);
+    color var(--duration-base) var(--ease-out-expo),
+    transform var(--duration-base) var(--ease-out-expo);
+}
+.card:hover .chev {
+  background: var(--color-brand-soft);
+  color: var(--color-brand-active);
+  transform: translateX(2px);
 }
 
-.roadmapLink:hover .arrow {
-  background: var(--marco-accent-soft, var(--color-brand-soft));
-  color: var(--marco-accent, var(--color-brand-active));
-}
-
-@media (max-width: 640px) {
-  .banner {
-    flex-direction: column;
-    align-items: flex-start;
-    text-align: left;
-    padding: var(--space-5);
-    gap: var(--space-4);
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
   }
-  .arrow { display: none; }
+}
+
+@media (max-width: 560px) {
+  .card {
+    align-items: flex-start;
+    padding: var(--space-5);
+  }
+  .chev { display: none; }
+  .item:not(:last-child)::after { left: 42px; }
 }

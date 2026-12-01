@@ -6,5 +6,11 @@ export const metadata = {
 };
 
 export default function EntrarPage() {
-  return <AuthFlow />;
+  return (
+    <>
+      {/* Baixa a imagem do login com prioridade alta já no início, em vez de esperar o CSS pintar o fundo */}
+      <link rel="preload" as="image" href="/auth/login-bg.jpg" fetchPriority="high" />
+      <AuthFlow />
+    </>
+  );
 }
