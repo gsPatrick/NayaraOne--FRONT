@@ -57,7 +57,7 @@ export default function AppSidebar({ collapsed, onToggle }) {
       <div className={styles.brandRow}>
         <Link href="/painel" className={styles.brandLink} aria-label="Nayara One">
           <BrandMark size="md" tone="dark" />
-          {!collapsed ? <span className={styles.brandWord}>Nayara One</span> : null}
+          {!collapsed ? <span className={styles.brandWord}>Nayara Imóveis</span> : null}
         </Link>
         <div className={styles.toggleWrap}>
           <Tooltip label={collapsed ? "Expandir menu" : "Recolher menu"} side="right">

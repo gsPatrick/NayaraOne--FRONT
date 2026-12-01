@@ -225,6 +225,31 @@
   color: rgba(255, 255, 255, 0.76);
 }
 
+/* ── Abertura da tela (primeira carga) — técnica clip-path (receita intro-clip-path):
+   o quadrado ABRE de um retângulo arredondado no CENTRO até preencher tudo. A imagem é
+   REVELADA já em tamanho final (nítida, sem esticar) — por isso clip-path e não scale.
+   Depois, logo + texto sobem escalonados, começando por ~55% da abertura. ── */
+.firstLoad .visualFrame {
+  animation: introPanel 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.firstLoad .visualTop {
+  animation: introUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.85s both;
+}
+.firstLoad .visualCopy {
+  animation: introUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1s both;
+}
+
+@keyframes introPanel {
+  /* 46% (não 50%) deixa uma fresta visível de onde a abertura parte; round 24px = raio do frame */
+  from { clip-path: inset(46% 46% 46% 46% round 40px); }
+  to   { clip-path: inset(0% 0% 0% 0% round 24px); }
+}
+
+@keyframes introUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 /* ── Painel de conteúdo ── */
 .panelInner {
   width: 100%;
@@ -413,9 +438,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .visual, .panel, .panelInner, .visualCopy, .brandReveal, .brandRevealMark {
+  .visual, .panel, .panelInner, .visualCopy, .visualTop, .brandReveal, .brandRevealMark {
     transition: none;
     animation: none;
   }
+  .firstLoad .visualFrame { animation: none; }
   .leaving .visual, .leaving .panel { opacity: 0; }
 }

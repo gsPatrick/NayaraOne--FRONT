@@ -32,13 +32,18 @@ export default function AuthFlow() {
 
   // Intro: ao abrir vindo de um logout, toca a logo e então entra a tela (painéis).
   const [intro, setIntro] = useState(false);
+  // Primeira carga normal: a imagem cresce do centro e, depois dela, entram logo + texto.
+  const [firstLoad, setFirstLoad] = useState(true);
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.search.includes("saiu=1")) {
+      setFirstLoad(false);
       setIntro(true);
       const t = setTimeout(() => setIntro(false), 1100);
       return () => clearTimeout(t);
     }
     introRef.current = false;
+    const t = setTimeout(() => setFirstLoad(false), 1600);
+    return () => clearTimeout(t);
   }, []);
 
   // Leva o foco ao título de cada etapa (leitor de tela e teclado)
@@ -58,7 +63,7 @@ export default function AuthFlow() {
   };
 
   const copy = VISUAL_COPY[step];
-  const shellClass = [styles.shell, leaving ? styles.leaving : "", intro ? styles.intro : ""]
+  const shellClass = [styles.shell, leaving ? styles.leaving : "", intro ? styles.intro : "", firstLoad ? styles.firstLoad : ""]
     .filter(Boolean)
     .join(" ");
 
@@ -70,7 +75,7 @@ export default function AuthFlow() {
 
           <div className={styles.visualTop}>
             <BrandMark size="sm" tone="light" shape="circle" href="/" title="Nayara One — início" />
-            <span className={styles.wordmark}>Nayara One</span>
+            <span className={styles.wordmark}>Nayara Imóveis</span>
           </div>
 
           <div key={step} className={styles.visualCopy}>
