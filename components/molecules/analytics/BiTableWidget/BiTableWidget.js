@@ -1,6 +1,9 @@
+"use client";
+
 import { Fragment } from "react";
 import FreshnessBadge from "@/components/molecules/analytics/FreshnessBadge/FreshnessBadge";
 import Button from "@/components/atoms/Button/Button";
+import { useMetricCardModal } from "@/components/molecules/analytics/MetricDetailModal/MetricDetailModal";
 import { freshnessDisplay } from "@/lib/analytics/freshness";
 import { itemLabel } from "@/lib/analytics/panelLabels";
 import { incompleteReason, metricTooltip } from "@/lib/analytics/panelText";
@@ -33,8 +36,10 @@ export default function BiTableWidget({ widget, users, projects, centers, onDeta
   const parts = view.partColumns || [];
   const groups = hidden ? [] : view.partGroups || [];
   const shared = { parts, users, projects, centers, widget, view };
+  const { cardProps, modal } = useMetricCardModal(widget);
   return (
-    <article className={styles.card} data-bi-widget={widget.metricCode} data-bi-incomplete={metric.incomplete ? "true" : "false"} title={metricTooltip(widget, metric)}>
+    <>
+    <article className={styles.card} data-bi-widget={widget.metricCode} data-bi-incomplete={metric.incomplete ? "true" : "false"} title={metricTooltip(widget, metric)} {...cardProps}>
       <header className={styles.top}>
         <h3 className={styles.title}>{metricTitle(widget.metricCode, widget.title)}</h3>
         {metric.valueNatureLabel ? <span className={styles.nature}>{metric.valueNatureLabel}</span> : null}
@@ -72,5 +77,7 @@ export default function BiTableWidget({ widget, users, projects, centers, onDeta
         {drilldown && drilldown.enabled && drilldown.allowed ? <Button size="sm" variant="secondary" onClick={() => onDetail(widget)}>Ver detalhe</Button> : null}
       </footer>
     </article>
+    {modal}
+    </>
   );
 }

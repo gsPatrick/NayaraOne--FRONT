@@ -335,3 +335,12 @@ textarea:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* Afordância de card de indicador clicável (BI): abre o detalhe em modal. Aplicada por atributo
+   data-clickable para valer em qualquer widget (métrica, tabela, barras) sem mexer na classe de cada um. */
+[data-clickable="true"] {
+  cursor: pointer;
+  transition: border-color var(--duration-base) var(--ease-out-expo), transform var(--duration-base) var(--ease-out-expo), box-shadow var(--duration-base) var(--ease-out-expo);
+}
+[data-clickable="true"]:hover { border-color: var(--color-brand); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+[data-clickable="true"]:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring, var(--color-brand)); outline-offset: 2px; }

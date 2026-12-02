@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Icon from "@/components/atoms/Icon/Icon";
 import { activateModalFocus } from "@/lib/a11y/modalFocus";
 import styles from "./Modal.module.css";
 
 export default function Modal({ open, onClose, title, children, footer, size = "md" }) {
   const ref = useRef(null);
+  // Portal para o body: o overlay é position:fixed e, dentro de um ancestral com transform/filter/
+  // animação (cards, painéis com stepIn etc.), o fixed passa a se ancorar nesse ancestral — o modal
+  // deixava de centralizar na tela, cortava e pedia scroll. No body, o fixed volta a ser a viewport.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   // BUG REAL CRÍTICO CORRIGIDO (achado pelo cliente, 30/09/2026): este efeito tinha `onClose`
   // nas dependências, mas todo chamador passa `onClose={() => setXOpen(false)}` — uma função
   // NOVA a cada render do componente pai. Qualquer `onChange` de um campo controlado dentro do
@@ -31,9 +37,9 @@ export default function Modal({ open, onClose, title, children, footer, size = "
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
       <div
         className={[styles.modal, size === "lg" ? styles.modalLg : ""].filter(Boolean).join(" ")}
@@ -52,6 +58,7 @@ export default function Modal({ open, onClose, title, children, footer, size = "
         <div className={styles.body}>{children}</div>
         {footer ? <div className={styles.footer}>{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

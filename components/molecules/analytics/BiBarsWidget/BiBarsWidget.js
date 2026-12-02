@@ -1,5 +1,8 @@
+"use client";
+
 import FreshnessBadge from "@/components/molecules/analytics/FreshnessBadge/FreshnessBadge";
 import Button from "@/components/atoms/Button/Button";
+import { useMetricCardModal } from "@/components/molecules/analytics/MetricDetailModal/MetricDetailModal";
 import { freshnessDisplay } from "@/lib/analytics/freshness";
 import { itemLabel } from "@/lib/analytics/panelLabels";
 import { incompleteReason, metricTooltip } from "@/lib/analytics/panelText";
@@ -21,8 +24,10 @@ export default function BiBarsWidget({ widget, users, projects, centers, onDetai
   const items = hidden ? [] : view.items || [];
   const max = Math.max(...items.map((i) => Number(i.value) || 0), 0);
   const funnel = view.chart === "FUNNEL";
+  const { cardProps, modal } = useMetricCardModal(widget);
   return (
-    <article className={styles.card} data-bi-widget={widget.metricCode} data-bi-incomplete={metric.incomplete ? "true" : "false"} title={metricTooltip(widget, metric)}>
+    <>
+    <article className={styles.card} data-bi-widget={widget.metricCode} data-bi-incomplete={metric.incomplete ? "true" : "false"} title={metricTooltip(widget, metric)} {...cardProps}>
       <header className={styles.top}>
         <h3 className={styles.title}>{metricTitle(widget.metricCode, widget.title)}</h3>
         {metric.valueNatureLabel ? <span className={styles.nature}>{metric.valueNatureLabel}</span> : null}
@@ -58,5 +63,7 @@ export default function BiBarsWidget({ widget, users, projects, centers, onDetai
         {drilldown && drilldown.enabled && drilldown.allowed ? <Button size="sm" variant="secondary" onClick={() => onDetail(widget)}>Ver detalhe</Button> : null}
       </footer>
     </article>
+    {modal}
+    </>
   );
 }

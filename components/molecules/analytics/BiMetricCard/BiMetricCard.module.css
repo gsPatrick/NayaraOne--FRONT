@@ -18,3 +18,18 @@
 .item { display: flex; justify-content: space-between; gap: var(--space-3); }
 .footer { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: auto; }
 .link { font-size: var(--text-caption); font-weight: 600; color: var(--color-brand); }
+
+/* Card inteiro clicável (abre o detalhe em modal). */
+.clickable { cursor: pointer; transition: border-color var(--duration-base) var(--ease-out-expo), transform var(--duration-base) var(--ease-out-expo), box-shadow var(--duration-base) var(--ease-out-expo); }
+.clickable:hover { border-color: var(--color-brand); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.clickable:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring, var(--color-brand)); outline-offset: 2px; }
+
+/* Detalhe do indicador (modal). */
+.detail { display: flex; flex-direction: column; gap: var(--space-5); }
+.detailBadges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.detailNature { font-size: var(--text-caption); font-weight: 600; color: var(--color-ink-muted); border: 1px solid var(--color-border); border-radius: 999px; padding: 2px var(--space-3); }
+.detailSection { display: flex; flex-direction: column; gap: var(--space-2); }
+.detailLabel { margin: 0; font-size: var(--text-caption); font-weight: 700; text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--color-ink-muted); }
+.detailText { margin: 0; font-size: var(--text-body-sm); line-height: 1.6; color: var(--color-ink-soft); }
+.detailValue { margin: 0; font-family: var(--font-display); font-size: var(--text-h3); font-weight: 800; color: var(--color-ink); }
+.detailCode { margin: 0; font-size: var(--text-caption); color: var(--color-ink-muted); border-top: 1px solid var(--color-border); padding-top: var(--space-4); }
