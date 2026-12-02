@@ -163,6 +163,7 @@
    nenhum outro token muda, então a reversão é sempre segura.
    ============================================================ */
 :root[data-theme="onyx"] {
+  /* onyx tem canvas CLARO (só a sidebar é escura) -> herda --color-brand-text #8A6620 do :root, que passa no branco (5,25:1). Nao sobrescrever aqui. */
   --color-cta-primary:        #0D0D0D;
   --color-cta-primary-hover:  #000000;
   --color-cta-primary-active: #000000;
@@ -196,6 +197,7 @@
   --color-ink:            #f3f3f2;
   --color-ink-soft:       rgba(243, 243, 242, 0.74);
   --color-ink-muted:      rgba(243, 243, 242, 0.52);
+  --color-brand-text:     #D9B65F; /* M9-D851: dourado claro para TEXTO/link/badge sobre fundo escuro (grafite) */
   --color-border:         rgba(255, 255, 255, 0.12);
   --color-border-strong:  rgba(255, 255, 255, 0.22);
   --color-control-border: rgba(255, 255, 255, 0.16);

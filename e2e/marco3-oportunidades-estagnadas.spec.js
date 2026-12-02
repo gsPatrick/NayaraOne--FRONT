@@ -35,9 +35,15 @@ async function main() {
 
   try {
     // --- 1. Login ---
-    await page.goto(`${BASE_URL}/entrar`, { waitUntil: 'domcontentloaded' });
-    const teamTab = page.getByText('Sou da equipe', { exact: false });
-    if (await teamTab.count()) await teamTab.first().click();
+    // Sob o `next dev` a hidratação pode demorar: o texto "Sou da equipe" chega pelo SSR antes do React atar o clique,
+    // então o primeiro clique pode cair no vazio. Mesmo padrão robusto já usado em _m4-apoio.loginEquipe e _m6-expect.login:
+    // esperar a rede acalmar e reclicar a aba até o formulário aparecer.
+    await page.goto(`${BASE_URL}/entrar`, { waitUntil: 'networkidle' });
+    for (let i = 0; i < 20 && !(await page.locator('input[type=email]').count()); i += 1) {
+      const teamTab = page.getByText('Sou da equipe', { exact: false });
+      if (await teamTab.count()) await teamTab.first().click().catch(() => {});
+      await page.waitForTimeout(1000);
+    }
     await page.waitForSelector('input[type=email]', { timeout: 70000 });
     await page.fill('input[type=email]', EMAIL);
     await page.fill('input[type=password]', PASSWORD);

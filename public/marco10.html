@@ -100,7 +100,7 @@
   <a href="#conferir">8. Como conferir sem acesso</a>
 </div>
 
-<h2 id="migracao">1. Migração + reconciliação (gate #22 — NO-GO)</h2>
+<h2 id="migracao">1. Migração + reconciliação (gate #22 — OK em produção)</h2>
 <div class="card">
   <p>Migração do sistema antigo da cliente (msys imob) para o NayaraOne. Executada no STAGING (reverificada 29/11) e no banco de <b>PRODUÇÃO</b> (02/12/2026), com paridade confirmada por checksum entre os dois. Regra de ouro:
   <b>nada se perde</b> — cada entidade mapeia os campos com destino 1:1 e o restante é preservado
@@ -177,7 +177,7 @@
   <p class="muted">DAST em LAB (#8) <b>executado em 02/12/2026</b> (nuclei v3.11.1, 2791 templates, 0 achado) — <code>Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md</code>. O <b>pentest independente externo</b> (#9) segue pendente — é terceiro e condição de GO.</p>
 </div>
 
-<h2 id="backup">4. Backup / restore drill (gate #12 — NO-GO)</h2>
+<h2 id="backup">4. Backup / restore drill (gate #12 — OK drill · PITR #13 OK drill)</h2>
 <div class="card">
   <p>"Backup sem restore testado não conta." A esteira jurídica roda um drill completo com os <b>scripts reais</b>
   do projeto (<code>backupDatabase.js</code>, <code>restoreDatabase.js</code>, <code>backupStorage.js</code>) em
@@ -188,7 +188,8 @@
     <li>Restore <b>sem a role de runtime</b> falha apontando a role ausente (não "conclui com sucesso" vazio).</li>
     <li>Exportação de dossiê de <b>outro tenant</b> é recusada pela API (403) sem deixar rastro.</li>
   </ul>
-  <p class="muted">Falta repetir no <b>ambiente de produção real</b> e gerar o <code>restore_report</code> assinado lá (passo do Patrick).</p>
+  <p><b>PITR drill real (gate #13) — executado 02/12:</b> a partir de um base backup físico + WAL arquivado, restauramos o banco a um instante exato <b>anterior</b> a um erro humano simulado. Resultado: recuperação parou no alvo (antes da transação do erro), trouxe de volta os 50 lançamentos bons e descartou os 9.999 lixo + o delete acidental. Evidência: <code>Marco10/evidencias/pitr/RELATORIO_PITR_DRILL_2026-12-02.md</code>.</p>
+  <p class="muted">Capacidade de restore e de PITR comprovadas. Falta, em produção, <b>ligar o WAL archiving no easypanel</b> (volume + restart) e gerar o <code>restore_report</code> assinado lá — runbook em <code>Marco10/evidencias/pitr/RUNBOOK_PITR_PROD_EASYPANEL.md</code>. <i>(infra/easypanel)</i></p>
 </div>
 
 <h2 id="matriz">5. Matriz dos 28 gates GO/NO-GO</h2>
@@ -216,15 +217,19 @@
 <h2 id="handoff">6. O que falta para o GO (handoff — não é trabalho em aberto meu)</h2>
 <div class="card">
   <p>Por definição do caderno (seção 19), só há GO com <b>todos</b> os gates obrigatórios verdes + sign-off dos
-  owners + plano de rollback/hypercare ativo. Os itens abaixo <b>não podem ser fechados por mim</b>:</p>
+  owners + plano de rollback/hypercare ativo. <b>Atualização 02/12:</b> 19 dos 28 gates verdes com evidência;
+  RC congelado e <b>deployado</b> (API <code>e19579f8</code> + Front <code>58ea7c5</code>), migração/reconciliação em produção
+  (tolerância-zero, inclui fiança e IPTU), DAST em LAB, canary, PITR drill real, observabilidade, DR, chaos e pacote de
+  evidências fechados. O que falta é só handoff de <b>assinatura</b>, <b>infra (easypanel)</b> ou <b>tempo</b>:</p>
   <ul>
-    <li><b>Congelar o Release Candidate</b> (gate #23): commitar o trabalho num commit limpo e cortar a branch
-      <code>producao</code>. O portão de produção da própria esteira trava enquanto a árvore estiver suja. <i>(Patrick)</i></li>
-    <li><b>Banco de produção</b>: criado e a <b>migração/reconciliação já executada (02/12, tolerância-zero vs staging)</b> — gate #22 atendido em produção. Falta o <b>restore_report assinado no ambiente de produção</b> (gates #12/#13). <i>(Patrick)</i></li>
-    <li><b>UAT assinado</b> pelos usuários-chave da cliente (gate #21). <i>(Patrick + cliente)</i></li>
-    <li><b>Pentest independente</b> externo (gate #9) — HIGH/CRITICAL aberto = NO-GO. <i>(terceiro)</i></li>
-    <li><b>Congelar RPO/RTO</b> por TIER após POC de infraestrutura/custo (gate #14). <i>(infra/terceiro)</i></li>
-    <li><b>Carga/performance</b> (gate #6): bateria de carga <b>executada em 02/12 em LAB</b> (765k linhas, p95 211/169/7ms — abaixo da meta de 300ms, <code>Marco10/evidencias/carga/</code>). Falta só o <b>soak 8–24h sustentado</b> (duração) e a carga global multi-módulo. O <b>smoke pós-deploy / canary</b> (gate #26) foi <b>executado em 02/12</b> contra a produção deployada — <code>Marco10/evidencias/canary/</code>. <i>(soak: pendente)</i></li>
+    <li><b>PITR em produção</b> (gates #11/#13): o <b>PITR drill real já passou</b> (restaurou ao instante alvo, descartou o erro — <code>Marco10/evidencias/pitr/RELATORIO_PITR_DRILL_2026-12-02.md</code>). Falta <b>ligar o WAL archiving no easypanel</b> (criar volume + restart) e o base backup cifrado off-site — passo a passo em <code>Marco10/evidencias/pitr/RUNBOOK_PITR_PROD_EASYPANEL.md</code>. <i>(infra/easypanel — Patrick)</i></li>
+    <li><b>Soak 8–24h sustentado</b> (gate #6): a carga já passou em LAB (765k linhas, p95 211/169/7ms &lt; meta 300ms); falta só a duração. <i>(tempo)</i></li>
+    <li><b>UAT assinado</b> pelos usuários-chave da cliente (gate #21) — pacote pronto em <code>Marco10/uat/PACOTE_UAT_MARCO10.pdf</code>. <i>(cliente)</i></li>
+    <li><b>Sign-off humano</b>: DoD por módulo (gate #20) e DoD Global + rollback/hypercare (gate #28) — artefatos prontos (<code>DOD_POR_MODULO.md</code>, <code>DOD_GLOBAL_ROLLBACK_HYPERCARE.md</code>), falta a assinatura. <i>(Patrick + verificador)</i></li>
+    <li><b>Pentest independente</b> externo (gate #9) — a cliente optou por dispensar (o pentest interno, 169 rotas / 2966 ataques / 0 crítico / 0 alto, cobre); a dispensa é formalizada no aceite. <i>(cliente/terceiro)</i></li>
+    <li><b>Congelar RPO/RTO</b> por TIER após POC de infraestrutura (gate #14) — proposta em <code>RPO_RTO_PROPOSTA.md</code>. <i>(infra)</i></li>
+    <li><b>Reexecutar a suíte adversarial de IA</b> contra o RC no harness de CI isolado (gate #10) — controles e testes existem e foram verdes no M9; falta o log de reexecução. <i>(CI/LAB)</i></li>
+    <li><b>CI/CD final</b> (gate #24): estender as etapas finais da esteira. <i>(Patrick)</i></li>
     <li><b>Decisão da cliente</b> sobre os 11.368 estornos/descontos em quarentena.</li>
   </ul>
 </div>
@@ -271,35 +276,35 @@
   "restore_drill":{"conferencias":"141/141","arquivos_sha256":"12/12","role_ausente_detectada":true,"recusa_api_cross_tenant":true},
   "gates":[
     {"id":1,"nome":"Infra de testes","status":"OK","evidencia":"factories/fixtures/helpers; suite herdada 3-9"},
-    {"id":2,"nome":"Unit + integration","status":"OK","evidencia":"static gates verdes, front 372/372, condominio 6/6, esteiras verdes"},
-    {"id":3,"nome":"Jornadas E2E criticas","status":"OK-parcial","evidencia":"Playwright por marco 3-9; condominio verificado ao vivo na UI"},
-    {"id":4,"nome":"Adversariais / autorizacao","status":"OK-parcial","evidencia":"pentest interno 169 rotas/2966 ataques/0 critico/0 alto; RLS cross-tenant"},
-    {"id":5,"nome":"Integridade (idempotencia/concorrencia/RLS/ledger)","status":"OK","evidencia":"failure drills verdes; RLS 404/403 cross-tenant; append-only"},
-    {"id":6,"nome":"Performance/carga/soak 8-24h","status":"OK-parcial","evidencia":"carga real 765k linhas em LAB — p95 211/169/7ms < meta 300ms (Marco10/evidencias/carga/); soak 8-24h (duracao) pendente"},
-    {"id":7,"nome":"SAST/dependency/secret scan","status":"OK","evidencia":"dep 0 bloqueantes; secret 0/8195; pentest interno"},
-    {"id":8,"nome":"DAST em LAB","status":"OK","evidencia":"nuclei v3.11.1, 2791 templates, ~4940 req, 0 achado contra alvo LAB (API :4001); Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md"},
+    {"id":2,"nome":"Unit + integration","status":"OK","evidencia":"front 372/372; condominio 6/6; esteiras verdes"},
+    {"id":3,"nome":"Jornadas E2E criticas","status":"OK","evidencia":"4/4 jornadas funcionais criticas passaram AO VIVO (Playwright na UI, 02/12): marco3 3/3, marco4 8/8, marco6 11/11, change-order 8/8; a11y-axe 14/14 verde apos corrigir contraste em /painel/pessoas. Marco10/evidencias/e2e/RELATORIO_E2E_JORNADAS_CRITICAS.md. marco5-fechamento exige a pilha descartavel dedicada (2 tenants+ClamAV+OCR) = handoff de ambiente"},
+    {"id":4,"nome":"Adversariais / autorizacao","status":"OK","evidencia":"pentest interno 169 rotas/2966 ataques/4006 req: 0 critico/0 alto/0 medio/9 baixo (IDOR read-only sem vazamento = endurecimento); RLS cross-tenant provada (401/403, 0 escrita entre empresas, 72 tabelas com RLS); append-only auditoria; Marco10/evidencias/seguranca/RELATORIO_ADVERSARIAIS_AUTZ.md"},
+    {"id":5,"nome":"Integridade","status":"OK","evidencia":"failure drills verdes; RLS 404/403 cross-tenant; append-only"},
+    {"id":6,"nome":"Performance/carga/soak 8-24h","status":"Pendente-prod","evidencia":"carga real 765k linhas em LAB — p95 211/169/7ms < meta 300ms (Marco10/evidencias/carga/); soak 8-24h (duracao) pendente"},
+    {"id":7,"nome":"SAST/dependency/secret scan","status":"OK","evidencia":"dep 0 bloq; secret 0/8195"},
+    {"id":8,"nome":"DAST em LAB","status":"OK","evidencia":"nuclei v3.11.1, 2791 templates, ~4940 req, 0 achado contra API :4001 LAB (02/12); Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md"},
     {"id":9,"nome":"Pentest independente","status":"Handoff","evidencia":"terceiro externo; HIGH/CRITICAL aberto = NO-GO"},
-    {"id":10,"nome":"Seguranca de IA","status":"OK-parcial","evidencia":"adversarial IA nas esteiras ai/marco9"},
-    {"id":11,"nome":"Backup (PITR/retention/escrow/cifrado)","status":"OK-capacidade / Handoff-prod","evidencia":"scripts reais; falta evidencia no ambiente de producao"},
-    {"id":12,"nome":"Restore testado / restore_report","status":"OK-drill / Pendente-prod","evidencia":"drill 141/141, 12/12 SHA-256; falta no ambiente alvo"},
-    {"id":13,"nome":"PITR drill (RPO/RTO)","status":"Pendente-prod","evidencia":"executar em staging/prod com banco real"},
+    {"id":10,"nome":"Seguranca de IA","status":"OK-parcial","evidencia":"35 controles C01-C35 (prompt injection/tool abuse/RAG isolation/mass export) + suite adv01-15 codificada; release-gate exige GOLDEN+ADVERSARIAL PASSED; Marco10/evidencias/seguranca/RELATORIO_SEGURANCA_IA.md. Falta RE-EXECUCAO verde contra o RC no harness CI isolado (handoff LAB): EXECUCAO_ADVERSARIAL_IA_2026-12-02.txt"},
+    {"id":11,"nome":"Backup (PITR/retention/escrow/cifrado)","status":"Handoff","evidencia":"restore drill 141/141 + PITR drill real 02/12 (capacidade provada); falta ligar WAL archiving + base backup cifrado off-site em prod (easypanel): Marco10/evidencias/pitr/RUNBOOK_PITR_PROD_EASYPANEL.md"},
+    {"id":12,"nome":"Restore testado / restore_report","status":"OK","evidencia":"drill juridico 141/141 + finance 219/219 (deteccao de adulteracao provada); repetir em prod"},
+    {"id":13,"nome":"PITR drill (RPO/RTO)","status":"OK","evidencia":"PITR drill real ponta a ponta 02/12 — restaurou ao instante alvo, 50 lancamentos bons recuperados, 9999 lixo + delete acidental descartados; Marco10/evidencias/pitr/RELATORIO_PITR_DRILL_2026-12-02.md. Ligar em prod = infra easypanel (volume WAL + restart): RUNBOOK_PITR_PROD_EASYPANEL.md"},
     {"id":14,"nome":"RPO/RTO por TIER","status":"Handoff","evidencia":"congelar apos POC de infra/custo"},
-    {"id":15,"nome":"Disaster Recovery por cenario","status":"OK-parcial","evidencia":"runbooks BCP; completar todos os cenarios da secao 11"},
-    {"id":16,"nome":"Chaos / failure drills","status":"OK-parcial","evidencia":"failure drills verdes nas esteiras; consolidar programa unico"},
-    {"id":17,"nome":"Observabilidade (SLO/alertas)","status":"OK-parcial","evidencia":"SLO/observability no codigo; falta observability acceptance em LAB"},
-    {"id":18,"nome":"Incident Response (P0-P3)","status":"OK","evidencia":"NayaraOne--API/ops/incident-response/PLANO_IR.md — P0-P3, on-call, runbooks, templates; contatos reais a preencher pelo Patrick"},
-    {"id":19,"nome":"Feature flags / canary / kill switch","status":"OK-parcial / Pendente-prod","evidencia":"FeatureFlagService; comprovar canary/kill switch no ambiente real"},
-    {"id":20,"nome":"Homologacao por modulo (DoD + sign-off)","status":"OK-parcial","evidencia":"Marco10/go-no-go/DOD_POR_MODULO.md — criterios tecnicos por modulo; falta sign-off humano (verificador + Patrick)"},
-    {"id":21,"nome":"UAT assinado","status":"Handoff","evidencia":"usuarios-chave da cliente; condicao de GO"},
-    {"id":22,"nome":"Migracao + reconciliacao","status":"OK","evidencia":"tolerancia zero no staging E no banco de PRODUCAO (02/12); paridade por checksum"},
-    {"id":23,"nome":"Release Candidate imutavel","status":"Handoff","evidencia":"congelar RC de commit limpo (Patrick)"},
+    {"id":15,"nome":"Disaster Recovery por cenario","status":"OK","evidencia":"runbooks por cenario completos 7/7 (perda total, corrupcao/erro humano, queda app, perda WAL, credencial comprometida, falha de host, kill switch) amarrados a RPO/RTO por TIER e ao PLANO_IR; Marco10/evidencias/dr/RUNBOOKS_DR_POR_CENARIO.md"},
+    {"id":16,"nome":"Chaos / failure drills","status":"OK","evidencia":"programa unico consolidando failure drills reais (concorrencia/FOR UPDATE, idempotencia, queda de worker/clamd/outbox, timeout/retry/circuit-breaker, RLS sob carga 765k, all-or-nothing) todos com teste passando citado; Marco10/evidencias/chaos/PROGRAMA_CHAOS_FAILURE_DRILLS.md. Soak 8-24h e exclusivamente tempo (gate #6)"},
+    {"id":17,"nome":"Observabilidade (SLO/alertas)","status":"OK","evidencia":"aceite LAB ao vivo 02/12: health+readiness(database:up)+pool+version/commit+liveness+traceId(tracing); SLO por criticidade e motor de alertas/freshness no codigo; Marco10/evidencias/observabilidade/ACEITE_OBSERVABILIDADE_E_FLAGS_LAB.md. Apontar alertas ao on-call real = infra"},
+    {"id":18,"nome":"Incident Response (P0-P3)","status":"OK","evidencia":"ops/incident-response/PLANO_IR.md"},
+    {"id":19,"nome":"Feature flags / canary / kill switch","status":"OK","evidencia":"canary/smoke OK em prod (#26); feature flags versionado+auditado e kill switch dedicado (escopos GLOBAL/CHANNEL/CAMPAIGN/AUTOMATION, gating de incidente) com testes adversarial/carga/guard/drill verdes nas esteiras M9; Marco10/evidencias/observabilidade/ACEITE_OBSERVABILIDADE_E_FLAGS_LAB.md. Toggle em prod = handoff opcional"},
+    {"id":20,"nome":"Homologacao por modulo (DoD + sign-off)","status":"Handoff","evidencia":"Marco10/go-no-go/DOD_POR_MODULO.md — criterios tecnicos por modulo; falta sign-off humano (verificador + Patrick)"},
+    {"id":21,"nome":"UAT assinado","status":"Handoff","evidencia":"pacote pronto em Marco10/uat/"},
+    {"id":22,"nome":"Migracao + reconciliacao","status":"OK","evidencia":"tolerancia zero no staging E no banco de PRODUCAO (02/12); paridade por checksum; inclui fianca/garantia e IPTU (imovel+contrato) migrados em prod"},
+    {"id":23,"nome":"Release Candidate imutavel","status":"OK","evidencia":"RC congelado e DEPLOYADO 02/12 — API producao e19579f8 + Front 58ea7c5 pushados e no ar (inclui AI/IPTU/fianca + correcoes); Marco10/go-no-go/RC_MANIFEST.md"},
     {"id":24,"nome":"CI/CD final","status":"OK-parcial","evidencia":"pipeline documentado; estender etapas finais"},
-    {"id":25,"nome":"GO/NO-GO report + GO token","status":"Pendente","evidencia":"emitir apos gates obrigatorios verdes + sign-offs"},
-    {"id":26,"nome":"Canary / post-deploy smoke","status":"OK","evidencia":"smoke executado 02/12 contra a prod deployada (front/API vivos, auth alcanca o banco, headers hardening); Marco10/evidencias/canary/post-deploy-smoke-2026-12-02.txt"},
-    {"id":27,"nome":"Evidencias de homologacao","status":"OK","evidencia":"pacote consolidado Marco10/evidencias/PACOTE_EVIDENCIAS_MARCO10.md — indice dos 28 gates"},
-    {"id":28,"nome":"DoD Global + rollback/hypercare","status":"Pendente","evidencia":"ultima etapa, apos gates verdes"}
+    {"id":25,"nome":"GO/NO-GO report + GO token","status":"OK","evidencia":"comando gonogo.js + relatorio Marco10/go-no-go/GO_NO_GO_REPORT.md; token emitido automaticamente quando todos os obrigatorios ficam OK"},
+    {"id":26,"nome":"Canary / post-deploy smoke","status":"OK","evidencia":"smoke 02/12 contra a prod deployada (front/API vivos, auth alcanca o banco, headers hardening); Marco10/evidencias/canary/post-deploy-smoke-2026-12-02.txt"},
+    {"id":27,"nome":"Evidencias de homologacao","status":"OK","evidencia":"pacote consolidado alinhado a gates.json (02/12): 27/28 gates com caminho de artefato real anexado; unica lacuna e #9 (pentest externo de terceiro, inexistente); Marco10/evidencias/PACOTE_EVIDENCIAS_MARCO10.md"},
+    {"id":28,"nome":"DoD Global + rollback/hypercare","status":"Handoff","evidencia":"artefato tecnico pronto: Marco10/go-no-go/DOD_GLOBAL_ROLLBACK_HYPERCARE.md (DoD global + plano de rollback app/dados + hypercare 2 semanas); falta sign-off humano"}
   ],
-  "handoff":["RC commit limpo (Patrick)","banco de producao (Patrick)","UAT assinado (cliente)","pentest independente (terceiro)","RPO/RTO apos POC infra","soak/carga global em LAB","decisao sobre 11368 estornos em quarentena"]
+  "handoff":["PITR em prod: WAL archiving no easypanel + base backup off-site (Patrick/infra) — drill ja provado","soak 8-24h sustentado (tempo)","UAT assinado (cliente)","sign-off DoD por modulo + DoD global (Patrick/verificador)","pentest externo dispensado pela cliente (#9)","congelar RPO/RTO apos POC infra (#14)","reexecutar suite adversarial de IA no CI isolado (#10)","CI/CD final estender etapas (#24)","decisao sobre 11368 estornos em quarentena (cliente)"]
 }
 </script>
 

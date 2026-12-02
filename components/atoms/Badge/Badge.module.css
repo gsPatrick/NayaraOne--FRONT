@@ -29,7 +29,7 @@
 .warning { background: var(--color-warning-soft); color: var(--color-warning); --badge-dot: var(--color-warning); }
 .danger  { background: var(--color-danger-soft); color: var(--color-danger); --badge-dot: var(--color-danger); }
 .info    { background: var(--color-info-soft); color: var(--color-info); --badge-dot: var(--color-info); }
-.brand   { background: var(--color-brand-soft); color: var(--color-brand); --badge-dot: var(--color-brand); }
+.brand   { background: var(--color-brand-soft); color: var(--color-brand-text); --badge-dot: var(--color-brand-text); }
 .neutral { background: var(--color-canvas-sunken); color: var(--color-ink-soft); --badge-dot: var(--color-ink-soft); }
 /* Tom laranja — usado, por exemplo, pelo escalationLevel=CRITICAL do pós-obra (Marco 6),
    que precisa de uma cor visualmente distinta entre "warning" (amarelo) e "danger" (vermelho).
