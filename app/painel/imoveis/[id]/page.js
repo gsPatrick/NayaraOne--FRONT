@@ -44,6 +44,8 @@ import {
   listPriceHistory,
   listPropertiesLean,
   createOffer,
+  getPropertyIptu,
+  savePropertyIptu,
 } from "@/lib/api/properties";
 import { getPerson } from "@/lib/api/people";
 import { formatBRL, toNumber } from "@/lib/format";
@@ -101,6 +103,13 @@ export default function PropertyDetailPage({ params }) {
   const [mediaIndex, setMediaIndex] = useState(0);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
+
+  // IPTU do imóvel (1:1): carregado por GET /properties/:id/iptu e salvo (upsert) por PUT.
+  const IPTU_EMPTY = { registrationNumber: "", description: "", installmentValue: "", annualValue: "", installments: "", percentage: "", observation: "" };
+  const [iptuForm, setIptuForm] = useState(IPTU_EMPTY);
+  const [iptuSaving, setIptuSaving] = useState(false);
+  const [iptuError, setIptuError] = useState("");
+  const [iptuSaved, setIptuSaved] = useState(false);
 
   // M9-D850: a ficha carrega pelo padrão de estados (carregando, 403, sem conexão, tentar de novo); 404 mostra "Imóvel não encontrado".
   const propertyQuery = useAsyncState(
@@ -175,6 +184,20 @@ export default function PropertyDetailPage({ params }) {
       alive = false;
     };
   }, []);
+
+  // Carrega o IPTU do imóvel (pode não existir ainda: form fica em branco para o primeiro cadastro).
+  useEffect(() => {
+    let alive = true;
+    setIptuForm(IPTU_EMPTY);
+    getPropertyIptu(params.id)
+      .then((iptu) => {
+        if (alive && iptu) setIptuForm({ ...IPTU_EMPTY, ...iptu });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [params.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleCopyAddress() {
     const line = buildAddressLine(property.address);
@@ -278,6 +301,30 @@ export default function PropertyDetailPage({ params }) {
       setOccurrenceForm({ type: "OWNER_NOTE", description: "" });
     } catch (err) {
       setActionError(err?.message || "Não foi possível registrar a ocorrência.");
+    }
+  }
+
+  async function handleSaveIptu(event) {
+    event.preventDefault();
+    setIptuError("");
+    setIptuSaved(false);
+    setIptuSaving(true);
+    try {
+      const saved = await savePropertyIptu(property.id, {
+        registrationNumber: iptuForm.registrationNumber?.trim() || null,
+        description: iptuForm.description?.trim() || null,
+        installmentValue: iptuForm.installmentValue === "" ? null : toNumber(iptuForm.installmentValue),
+        annualValue: iptuForm.annualValue === "" ? null : toNumber(iptuForm.annualValue),
+        installments: iptuForm.installments === "" ? null : Number(iptuForm.installments),
+        percentage: iptuForm.percentage === "" ? null : toNumber(iptuForm.percentage),
+        observation: iptuForm.observation?.trim() || null,
+      });
+      if (saved) setIptuForm({ ...IPTU_EMPTY, ...saved });
+      setIptuSaved(true);
+    } catch (err) {
+      setIptuError(err?.message || "Não foi possível salvar o IPTU.");
+    } finally {
+      setIptuSaving(false);
     }
   }
 
@@ -513,6 +560,72 @@ export default function PropertyDetailPage({ params }) {
                   setProperty((prev) => ({ ...prev, documents, ...(result?.unpublished ? { publicationStatus: "INACTIVE" } : {}) }))
                 }
               />
+            </Card>
+
+            <Card title="IPTU">
+              <form className={styles.docGrid} onSubmit={handleSaveIptu}>
+                <FormField label="Inscrição" htmlFor="iptu-registration">
+                  <Input
+                    id="iptu-registration"
+                    maxLength={120}
+                    value={iptuForm.registrationNumber || ""}
+                    onChange={(e) => setIptuForm({ ...iptuForm, registrationNumber: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Descrição" htmlFor="iptu-description">
+                  <Input
+                    id="iptu-description"
+                    value={iptuForm.description || ""}
+                    onChange={(e) => setIptuForm({ ...iptuForm, description: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Valor da parcela (R$)" htmlFor="iptu-installment-value">
+                  <DecimalInput
+                    id="iptu-installment-value"
+                    placeholder="0,00"
+                    value={iptuForm.installmentValue}
+                    onChange={(e) => setIptuForm({ ...iptuForm, installmentValue: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Valor anual (R$)" htmlFor="iptu-annual-value">
+                  <DecimalInput
+                    id="iptu-annual-value"
+                    placeholder="0,00"
+                    value={iptuForm.annualValue}
+                    onChange={(e) => setIptuForm({ ...iptuForm, annualValue: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Nº de parcelas" htmlFor="iptu-installments">
+                  <Input
+                    id="iptu-installments"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={iptuForm.installments}
+                    onChange={(e) => setIptuForm({ ...iptuForm, installments: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Percentual (%)" htmlFor="iptu-percentage">
+                  <DecimalInput
+                    id="iptu-percentage"
+                    placeholder="0,00"
+                    value={iptuForm.percentage}
+                    onChange={(e) => setIptuForm({ ...iptuForm, percentage: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Observação" htmlFor="iptu-observation">
+                  <Input
+                    id="iptu-observation"
+                    value={iptuForm.observation || ""}
+                    onChange={(e) => setIptuForm({ ...iptuForm, observation: e.target.value })}
+                  />
+                </FormField>
+                {iptuError ? <Alert tone="danger" title="Não foi possível salvar o IPTU">{iptuError}</Alert> : null}
+                {iptuSaved && !iptuError ? <Alert tone="success" title="IPTU salvo">As informações de IPTU foram salvas.</Alert> : null}
+                <Button type="submit" disabled={iptuSaving}>
+                  {iptuSaving ? "Salvando..." : "Salvar IPTU"}
+                </Button>
+              </form>
             </Card>
 
             <Card title="Histórico de preço">

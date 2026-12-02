@@ -30,6 +30,7 @@ import {
   listContractAmendments,
   getContractTimeline,
   listContractRequirements,
+  getContractIptu,
 } from "@/lib/api/legal";
 import {
   CONTRACT_TYPE_LABELS,
@@ -53,11 +54,12 @@ import AmendmentsCard from "./AmendmentsCard";
 import RequirementsCard from "./RequirementsCard";
 import PartiesCard from "./PartiesCard";
 import CorrectionModal from "./CorrectionModal";
+import IptuCard from "./IptuCard";
 import styles from "./page.module.css";
 
 const TIMELINE_TYPE_LABELS = { AMENDMENT: "Aditivo", NOTICE: "Notificação", DELINQUENCY: "Inadimplência", REPAIR: "Reparo", STATUS_CHANGE: "Mudança de situação" };
 const TIMELINE_TYPE_TONE = { AMENDMENT: "info", NOTICE: "warning", DELINQUENCY: "danger", REPAIR: "neutral", STATUS_CHANGE: "brand" };
-const EMPTY = { contract: null, property: null, parent: null, names: {}, users: [], parties: [], versions: [], signatures: [], guarantees: [], amendments: [], timeline: [], requirements: [] };
+const EMPTY = { contract: null, property: null, parent: null, names: {}, users: [], parties: [], versions: [], signatures: [], guarantees: [], amendments: [], timeline: [], requirements: [], iptu: null };
 
 // Carrega tudo do contrato numa chamada; usado na abertura e depois de cada ação (sem voltar ao estado "carregando").
 async function fetchAll(id) {
@@ -70,9 +72,10 @@ async function fetchAll(id) {
     getContractTimeline(id).catch(lookupFallback("a linha do tempo do contrato", { items: [] })),
     listContractRequirements(id).catch(lookupFallback("as exigências do contrato")),
     apiFetch("/users").catch(lookupFallback("os usuários")),
+    getContractIptu(id).catch(lookupFallback("o IPTU do contrato", null)),
   ]).catch(nullOn404);
   if (!loaded) return EMPTY;
-  const [contract, parties, versions, guarantees, amendments, timeline, requirements, users] = loaded;
+  const [contract, parties, versions, guarantees, amendments, timeline, requirements, users, iptu] = loaded;
   const list = versions || [];
   const latest = list[list.length - 1] || null;
   const [property, parent, signatures] = await Promise.all([
@@ -90,7 +93,7 @@ async function fetchAll(id) {
   const names = await getPeopleNames(personIds).catch(() => ({}));
   return {
     contract, property, parent, names, users: users || [], parties: parties || [], versions: list,
-    signatures: signatures || [], guarantees: guarantees || [], amendments: amendments || [], timeline: (timeline && timeline.items) || [], requirements: requirements || [],
+    signatures: signatures || [], guarantees: guarantees || [], amendments: amendments || [], timeline: (timeline && timeline.items) || [], requirements: requirements || [], iptu: iptu || null,
   };
 }
 
@@ -122,7 +125,7 @@ export default function ContratoDetailPage({ params }) {
     );
   }
 
-  const { contract, property, parent, names, users, parties, versions, signatures, guarantees, amendments, timeline, requirements } = data;
+  const { contract, property, parent, names, users, parties, versions, signatures, guarantees, amendments, timeline, requirements, iptu } = data;
   if (!contract) return notFound();
 
   const personOf = (id) => (id && names[id] ? { id, legalName: names[id] } : null);
@@ -259,6 +262,8 @@ export default function ContratoDetailPage({ params }) {
                 ))
               )}
             </Card>
+
+            <IptuCard key={contract.id} contractId={contract.id} iptu={iptu} />
 
             {property ? (
               <Card title="Imóvel vinculado">
