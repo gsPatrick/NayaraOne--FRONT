@@ -23,6 +23,11 @@ export default function Pagination({
   const items = buildPageWindow(page, totalPages);
   const showPageSize = pageSize !== undefined && typeof onPageSizeChange === "function";
 
+  // Sem o que paginar (0 ou 1 página): não renderiza a barra. Cobre os três casos que incomodavam —
+  // durante o loading (ainda sem dados) ela não flutua no meio/topo da tela; na lista vazia some; e
+  // numa página única não aparece à toa. Só mostra quando há de fato mais de uma página.
+  if (!totalPages || totalPages <= 1) return null;
+
   return (
     <nav className={styles.wrap} aria-label="Paginação">
       <button className={styles.step} disabled={page <= 1} onClick={() => onChange(page - 1)}>
