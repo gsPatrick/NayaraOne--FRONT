@@ -90,7 +90,9 @@ export default function PerfilPage() {
   useEffect(() => {
     if (!userId) return;
     let alive = true;
-    fetchActivityFeed({ userId, meaningful: false, limit: 8 }).then((r) => { if (alive) setActivity(r); }).catch(() => {});
+    // meaningful:true — o widget mostra só ações de negócio (criou/alterou/logou), nunca o ruído de
+    // compliance do DLP (governance.dlp.view), que antes floodava com "visualizou dado sensível" repetido.
+    fetchActivityFeed({ userId, meaningful: true, limit: 8 }).then((r) => { if (alive) setActivity(r); }).catch(() => {});
     return () => { alive = false; };
   }, [userId]);
 
