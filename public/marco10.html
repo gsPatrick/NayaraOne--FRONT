@@ -94,6 +94,7 @@
   <a href="#seguranca">3. Segurança</a>
   <a href="#backup">4. Backup / restore drill</a>
   <a href="#matriz">5. Matriz dos 28 gates</a>
+  <a href="#documentos">Documentos do Marco 10</a>
   <a href="#handoff">6. O que falta para o GO (handoff)</a>
   <a href="#json">7. Anexo de dados (JSON)</a>
   <a href="#conferir">8. Como conferir sem acesso</a>
@@ -101,7 +102,7 @@
 
 <h2 id="migracao">1. Migração + reconciliação (gate #22 — NO-GO)</h2>
 <div class="card">
-  <p>Migração do sistema antigo da cliente (msys imob) para o NayaraOne, no STAGING. Regra de ouro:
+  <p>Migração do sistema antigo da cliente (msys imob) para o NayaraOne. Executada no STAGING (reverificada 29/11) e no banco de <b>PRODUÇÃO</b> (02/12/2026), com paridade confirmada por checksum entre os dois. Regra de ouro:
   <b>nada se perde</b> — cada entidade mapeia os campos com destino 1:1 e o restante é preservado
   (<code>*_json</code>, zona de pouso <code>legado_msys</code>, <code>core.external_refs</code>).
   Reverificação ao vivo em 29/11/2026, <b>tolerância zero</b>:</p>
@@ -117,7 +118,7 @@
     <tr><td>Condomínios — external_refs</td><td>6</td><td>6</td><td class="ok">0</td></tr>
     <tr><td>Condomínios — fotos</td><td>19</td><td>19</td><td class="ok">0</td></tr>
   </table></div>
-  <p class="muted">Detalhe e scripts idempotentes: <code>Marco10/migracao/reconciliacao/RECONCILIACAO.md</code>.
+  <p class="muted"><b>Produção (02/12):</b> ETL reconciliado tolerância-zero vs staging — checksums idênticos (pessoas 2acc72e7, imóveis d62a2dcc, condomínio f148839d), external_refs 28182=28182, 0 registro fora do tenant. Detalhe e scripts idempotentes: <code>Marco10/migracao/reconciliacao/RECONCILIACAO.md</code>.
   Os 11.368 lançamentos em quarentena (estornos/descontos de valor ≤ 0) estão preservados integralmente em
   <code>migracao_extra.financeiro_quarentena</code> e aguardam decisão da cliente sobre como reconhecê-los no razão.</p>
 </div>
@@ -171,8 +172,9 @@
     <tr><td>Contrato OpenAPI</td><td><code>npm run lint:openapi</code></td><td class="ok">sem mudança incompatível</td></tr>
     <tr><td>Pentest interno (jurídico)</td><td>esteira jurídica, etapa 17</td><td class="ok">169 rotas, 2966 ataques — 0 crítico, 0 alto, 9 baixo</td></tr>
     <tr><td>RLS / isolamento multi-tenant</td><td>condomínio + jurídico</td><td class="ok">cross-tenant 404/403; fail-closed sem contexto</td></tr>
+    <tr><td>DAST em LAB (#8)</td><td><code>nuclei v3.11.1 — 2791 templates</code></td><td class="ok">0 vulnerabilidade (~4940 req. contra alvo LAB)</td></tr>
   </table></div>
-  <p class="muted">DAST em LAB (#8) e <b>pentest independente externo</b> (#9) seguem pendentes — este último é terceiro e condição de GO.</p>
+  <p class="muted">DAST em LAB (#8) <b>executado em 02/12/2026</b> (nuclei v3.11.1, 2791 templates, 0 achado) — <code>Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md</code>. O <b>pentest independente externo</b> (#9) segue pendente — é terceiro e condição de GO.</p>
 </div>
 
 <h2 id="backup">4. Backup / restore drill (gate #12 — NO-GO)</h2>
@@ -198,6 +200,18 @@
   <p class="muted">Fonte: <code>Marco10/go-no-go/MATRIZ_GO_NO_GO.md</code>. A tabela acima é preenchida a partir do JSON desta página.</p>
 </div>
 
+<h2 id="documentos">Documentos do Marco 10</h2>
+<div class="card">
+  <p>Artefatos de governança e evidência gerados/consolidados em 02/12/2026 (texto completo no repositório):</p>
+  <ul>
+    <li><b>Plano de Incident Response</b> (gate #18) — <code>NayaraOne--API/ops/incident-response/PLANO_IR.md</code>: severidades P0–P3, on-call, ciclo de resposta, runbooks, templates.</li>
+    <li><b>Definition of Done por módulo</b> (gate #20) — <code>Marco10/go-no-go/DOD_POR_MODULO.md</code>: critérios técnicos por módulo + sign-off humano em branco.</li>
+    <li><b>Pacote de evidências consolidado</b> (gate #27) — <code>Marco10/evidencias/PACOTE_EVIDENCIAS_MARCO10.md</code>: índice dos 28 gates.</li>
+    <li><b>Relatório DAST (LAB)</b> (gate #8) — <code>Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md</code>: nuclei, 0 achado.</li>
+    <li><b>Smoke pós-deploy / canary</b> (gate #26) — <code>Marco10/evidencias/canary/post-deploy-smoke-2026-12-02.txt</code>.</li>
+  </ul>
+</div>
+
 <h2 id="handoff">6. O que falta para o GO (handoff — não é trabalho em aberto meu)</h2>
 <div class="card">
   <p>Por definição do caderno (seção 19), só há GO com <b>todos</b> os gates obrigatórios verdes + sign-off dos
@@ -205,11 +219,11 @@
   <ul>
     <li><b>Congelar o Release Candidate</b> (gate #23): commitar o trabalho num commit limpo e cortar a branch
       <code>producao</code>. O portão de produção da própria esteira trava enquanto a árvore estiver suja. <i>(Patrick)</i></li>
-    <li><b>Criar o banco de produção</b> + rodar a migração/reconciliação e o restore_report lá (gates #11, #12, #13). <i>(Patrick)</i></li>
+    <li><b>Banco de produção</b>: criado e a <b>migração/reconciliação já executada (02/12, tolerância-zero vs staging)</b> — gate #22 atendido em produção. Falta o <b>restore_report assinado no ambiente de produção</b> (gates #12/#13). <i>(Patrick)</i></li>
     <li><b>UAT assinado</b> pelos usuários-chave da cliente (gate #21). <i>(Patrick + cliente)</i></li>
     <li><b>Pentest independente</b> externo (gate #9) — HIGH/CRITICAL aberto = NO-GO. <i>(terceiro)</i></li>
     <li><b>Congelar RPO/RTO</b> por TIER após POC de infraestrutura/custo (gate #14). <i>(infra/terceiro)</i></li>
-    <li><b>Soak 8–24h em LAB</b> e carga global 1/3/5 anos (gate #6); <b>canary + smoke</b> pós-deploy (gate #26). <i>(ambiente de produção)</i></li>
+    <li><b>Soak 8–24h em LAB</b> e carga global 1/3/5 anos (gate #6) — pendente (duração/ambiente). O <b>smoke pós-deploy / canary</b> (gate #26) foi <b>executado em 02/12</b> contra a produção já deployada (front/API vivos, auth alcança o banco, headers de hardening) — <code>Marco10/evidencias/canary/</code>. <i>(soak: pendente)</i></li>
     <li><b>Decisão da cliente</b> sobre os 11.368 estornos/descontos em quarentena.</li>
   </ul>
 </div>
@@ -225,7 +239,7 @@
 </details>
 <script type="application/json" id="evidencias-marco10">
 {
-  "meta":{"marco":10,"titulo":"Migração e Produção","geradoEm":"2026-11-29","node":"v24.18.0",
+  "meta":{"marco":10,"titulo":"Migração e Produção","geradoEm":"2026-11-29","atualizadoEm":"2026-12-02","node":"v24.18.0",
     "apiCommitBase":"51b38c9c45f0bd94989ebf4240fd971e523bb7fb","frontCommitBase":"64383652874d30b2c11dcbc8009b5e0a145f1d1c",
     "observacao":"Mudanças do Marco 10 ainda não commitadas; o RC congelado (commit limpo) é passo do Patrick."},
   "reconciliacao":[
@@ -239,6 +253,7 @@
     {"entidade":"condominios_external_refs","origem":6,"destino":6,"delta":0},
     {"entidade":"condominios_fotos","origem":19,"destino":19,"delta":0}
   ],
+  "producao":{"executadoEm":"2026-12-02","banco":"prd (2.25.115.2:9999)","reconciliado_vs_staging":"tolerancia zero","checksums":{"pessoas":"2acc72e7","imoveis":"d62a2dcc","condominio":"f148839d"},"external_refs":"28182=28182","registros_fora_do_tenant":0,"smoke_pos_deploy":"front 307 / API health 401 / login 401 / marco10.html 200 / headers hardening presentes"},
   "testes":{
     "front_unit":{"total":372,"pass":372,"fail":0,"skipped":0},
     "condominio_integracao":{"total":6,"pass":6,"fail":0,"arquivo":"test/condominiums.httpRoutes.test.js","junit":"Marco10/testes/junit/condominiums.junit.xml"},
@@ -261,7 +276,7 @@
     {"id":5,"nome":"Integridade (idempotencia/concorrencia/RLS/ledger)","status":"OK","evidencia":"failure drills verdes; RLS 404/403 cross-tenant; append-only"},
     {"id":6,"nome":"Performance/carga/soak 8-24h","status":"Pendente-prod","evidencia":"scripts de carga por modulo; falta bateria global em LAB"},
     {"id":7,"nome":"SAST/dependency/secret scan","status":"OK","evidencia":"dep 0 bloqueantes; secret 0/8195; pentest interno"},
-    {"id":8,"nome":"DAST em LAB","status":"Pendente-prod","evidencia":"executar apos LAB consolidado"},
+    {"id":8,"nome":"DAST em LAB","status":"OK","evidencia":"nuclei v3.11.1, 2791 templates, ~4940 req, 0 achado contra alvo LAB (API :4001); Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md"},
     {"id":9,"nome":"Pentest independente","status":"Handoff","evidencia":"terceiro externo; HIGH/CRITICAL aberto = NO-GO"},
     {"id":10,"nome":"Seguranca de IA","status":"OK-parcial","evidencia":"adversarial IA nas esteiras ai/marco9"},
     {"id":11,"nome":"Backup (PITR/retention/escrow/cifrado)","status":"OK-capacidade / Handoff-prod","evidencia":"scripts reais; falta evidencia no ambiente de producao"},
@@ -271,16 +286,16 @@
     {"id":15,"nome":"Disaster Recovery por cenario","status":"OK-parcial","evidencia":"runbooks BCP; completar todos os cenarios da secao 11"},
     {"id":16,"nome":"Chaos / failure drills","status":"OK-parcial","evidencia":"failure drills verdes nas esteiras; consolidar programa unico"},
     {"id":17,"nome":"Observabilidade (SLO/alertas)","status":"OK-parcial","evidencia":"SLO/observability no codigo; falta observability acceptance em LAB"},
-    {"id":18,"nome":"Incident Response (P0-P3)","status":"Pendente","evidencia":"documentar plano de IR + on-call"},
+    {"id":18,"nome":"Incident Response (P0-P3)","status":"OK","evidencia":"NayaraOne--API/ops/incident-response/PLANO_IR.md — P0-P3, on-call, runbooks, templates; contatos reais a preencher pelo Patrick"},
     {"id":19,"nome":"Feature flags / canary / kill switch","status":"OK-parcial / Pendente-prod","evidencia":"FeatureFlagService; comprovar canary/kill switch no ambiente real"},
-    {"id":20,"nome":"Homologacao por modulo (DoD + sign-off)","status":"Pendente","evidencia":"checklist DoD assinado por modulo"},
+    {"id":20,"nome":"Homologacao por modulo (DoD + sign-off)","status":"OK-parcial","evidencia":"Marco10/go-no-go/DOD_POR_MODULO.md — criterios tecnicos por modulo; falta sign-off humano (verificador + Patrick)"},
     {"id":21,"nome":"UAT assinado","status":"Handoff","evidencia":"usuarios-chave da cliente; condicao de GO"},
-    {"id":22,"nome":"Migracao + reconciliacao","status":"OK","evidencia":"tolerancia zero ao vivo no staging"},
+    {"id":22,"nome":"Migracao + reconciliacao","status":"OK","evidencia":"tolerancia zero no staging E no banco de PRODUCAO (02/12); paridade por checksum"},
     {"id":23,"nome":"Release Candidate imutavel","status":"Handoff","evidencia":"congelar RC de commit limpo (Patrick)"},
     {"id":24,"nome":"CI/CD final","status":"OK-parcial","evidencia":"pipeline documentado; estender etapas finais"},
     {"id":25,"nome":"GO/NO-GO report + GO token","status":"Pendente","evidencia":"emitir apos gates obrigatorios verdes + sign-offs"},
-    {"id":26,"nome":"Canary / post-deploy smoke","status":"Pendente-prod","evidencia":"na janela de producao"},
-    {"id":27,"nome":"Evidencias de homologacao","status":"OK-parcial","evidencia":"pacote em Marco10/evidencias/ (esta pagina + logs + JUnit + relatorios)"},
+    {"id":26,"nome":"Canary / post-deploy smoke","status":"OK","evidencia":"smoke executado 02/12 contra a prod deployada (front/API vivos, auth alcanca o banco, headers hardening); Marco10/evidencias/canary/post-deploy-smoke-2026-12-02.txt"},
+    {"id":27,"nome":"Evidencias de homologacao","status":"OK","evidencia":"pacote consolidado Marco10/evidencias/PACOTE_EVIDENCIAS_MARCO10.md — indice dos 28 gates"},
     {"id":28,"nome":"DoD Global + rollback/hypercare","status":"Pendente","evidencia":"ultima etapa, apos gates verdes"}
   ],
   "handoff":["RC commit limpo (Patrick)","banco de producao (Patrick)","UAT assinado (cliente)","pentest independente (terceiro)","RPO/RTO apos POC infra","soak/carga global em LAB","decisao sobre 11368 estornos em quarentena"]
