@@ -209,6 +209,7 @@
     <li><b>Pacote de evidências consolidado</b> (gate #27) — <code>Marco10/evidencias/PACOTE_EVIDENCIAS_MARCO10.md</code>: índice dos 28 gates.</li>
     <li><b>Relatório DAST (LAB)</b> (gate #8) — <code>Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md</code>: nuclei, 0 achado.</li>
     <li><b>Smoke pós-deploy / canary</b> (gate #26) — <code>Marco10/evidencias/canary/post-deploy-smoke-2026-12-02.txt</code>.</li>
+    <li><b>Relatório de carga / performance</b> (gate #6) — <code>Marco10/evidencias/carga/RELATORIO_CARGA_LAB_2026-12-02.md</code>: 765k linhas, p95 &lt; 300ms.</li>
   </ul>
 </div>
 
@@ -223,7 +224,7 @@
     <li><b>UAT assinado</b> pelos usuários-chave da cliente (gate #21). <i>(Patrick + cliente)</i></li>
     <li><b>Pentest independente</b> externo (gate #9) — HIGH/CRITICAL aberto = NO-GO. <i>(terceiro)</i></li>
     <li><b>Congelar RPO/RTO</b> por TIER após POC de infraestrutura/custo (gate #14). <i>(infra/terceiro)</i></li>
-    <li><b>Soak 8–24h em LAB</b> e carga global 1/3/5 anos (gate #6) — pendente (duração/ambiente). O <b>smoke pós-deploy / canary</b> (gate #26) foi <b>executado em 02/12</b> contra a produção já deployada (front/API vivos, auth alcança o banco, headers de hardening) — <code>Marco10/evidencias/canary/</code>. <i>(soak: pendente)</i></li>
+    <li><b>Carga/performance</b> (gate #6): bateria de carga <b>executada em 02/12 em LAB</b> (765k linhas, p95 211/169/7ms — abaixo da meta de 300ms, <code>Marco10/evidencias/carga/</code>). Falta só o <b>soak 8–24h sustentado</b> (duração) e a carga global multi-módulo. O <b>smoke pós-deploy / canary</b> (gate #26) foi <b>executado em 02/12</b> contra a produção deployada — <code>Marco10/evidencias/canary/</code>. <i>(soak: pendente)</i></li>
     <li><b>Decisão da cliente</b> sobre os 11.368 estornos/descontos em quarentena.</li>
   </ul>
 </div>
@@ -274,7 +275,7 @@
     {"id":3,"nome":"Jornadas E2E criticas","status":"OK-parcial","evidencia":"Playwright por marco 3-9; condominio verificado ao vivo na UI"},
     {"id":4,"nome":"Adversariais / autorizacao","status":"OK-parcial","evidencia":"pentest interno 169 rotas/2966 ataques/0 critico/0 alto; RLS cross-tenant"},
     {"id":5,"nome":"Integridade (idempotencia/concorrencia/RLS/ledger)","status":"OK","evidencia":"failure drills verdes; RLS 404/403 cross-tenant; append-only"},
-    {"id":6,"nome":"Performance/carga/soak 8-24h","status":"Pendente-prod","evidencia":"scripts de carga por modulo; falta bateria global em LAB"},
+    {"id":6,"nome":"Performance/carga/soak 8-24h","status":"OK-parcial","evidencia":"carga real 765k linhas em LAB — p95 211/169/7ms < meta 300ms (Marco10/evidencias/carga/); soak 8-24h (duracao) pendente"},
     {"id":7,"nome":"SAST/dependency/secret scan","status":"OK","evidencia":"dep 0 bloqueantes; secret 0/8195; pentest interno"},
     {"id":8,"nome":"DAST em LAB","status":"OK","evidencia":"nuclei v3.11.1, 2791 templates, ~4940 req, 0 achado contra alvo LAB (API :4001); Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md"},
     {"id":9,"nome":"Pentest independente","status":"Handoff","evidencia":"terceiro externo; HIGH/CRITICAL aberto = NO-GO"},
