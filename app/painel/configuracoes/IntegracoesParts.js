@@ -16,6 +16,7 @@ export const FGV_BRAND_COLOR = "#002776";
 export const PORTO_SEGURO_BRAND_COLOR = "#003DA5";
 export const JUNTO_SEGUROS_BRAND_COLOR = "#00B2A9";
 export const YELUM_BRAND_COLOR = "#F7941D";
+export const ANTHROPIC_BRAND_COLOR = "#D97757";
 
 function hexToRgb(hex) {
   const clean = hex.replace("#", "");

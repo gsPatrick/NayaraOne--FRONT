@@ -13,6 +13,7 @@ import FgvLogo from "@/components/atoms/FgvLogo/FgvLogo";
 import PortoSeguroLogo from "@/components/atoms/PortoSeguroLogo/PortoSeguroLogo";
 import JuntoSegurosLogo from "@/components/atoms/JuntoSegurosLogo/JuntoSegurosLogo";
 import YelumLogo from "@/components/atoms/YelumLogo/YelumLogo";
+import AnthropicLogo from "@/components/atoms/AnthropicLogo/AnthropicLogo";
 import AsyncState from "@/components/molecules/AsyncState/AsyncState";
 import { canResetForm } from "@/lib/asyncState/formSync";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
@@ -21,9 +22,15 @@ import { reportLookupProblem } from "@/lib/asyncState/lookup";
 import { toSettingValue, settingsByKey } from "./settingsFormat";
 import {
   CLICKSIGN_BRAND_COLOR, SANTANDER_BRAND_COLOR, FGV_BRAND_COLOR, PORTO_SEGURO_BRAND_COLOR, JUNTO_SEGUROS_BRAND_COLOR, YELUM_BRAND_COLOR,
-  brandCardStyle, StatusBadge, SecretField,
+  ANTHROPIC_BRAND_COLOR, brandCardStyle, StatusBadge, SecretField,
 } from "./IntegracoesParts";
 import styles from "./page.module.css";
+
+// Chaves de IA ficam sob o prefixo ia./ai. (exigem ai:admin), separadas das demais integrações de propósito: um 403 de quem
+// não tem ai:admin esconde só o cartão de IA, sem derrubar a aba inteira. O provedor padrão é um texto simples; as chaves de
+// API são settings criptografadas (igual Clicksign), guardadas no banco e lidas pelo adapter real (settingsBackedAdapter.js).
+const IA_DEFAULT_PROVIDER_KEY = "ia.provedor.padrao";
+const AI_KEY_BY_PROVIDER = { anthropic: "ai.anthropic_api_key", openai: "ai.openai_api_key" };
 
 const INTEGRACOES_KEYS = {
   signatureProvider: "legal.signature_provider",
@@ -279,6 +286,7 @@ export default function IntegracoesTab() {
   const isIgpmAutomatic = values.igpmMode === "automatic";
 
   return (
+    <>
     <Card
       title="Integrações"
       subtitle="Provedores externos usados em assinatura eletrônica de contratos, índice de reajuste IGPM, pagamentos bancários (PIX/Boleto) e seguros (seguro-fiança/garantia)."
@@ -761,6 +769,168 @@ export default function IntegracoesTab() {
                 </Alert>
               </div>
             ) : null}
+          </div>
+        </div>
+      </AsyncState>
+    </Card>
+    <AiIntegracaoCard />
+    </>
+  );
+}
+
+// Cartão "Inteligência artificial" da aba Integrações (Claude/Anthropic e OpenAI). Isolado do cartão principal: tem a própria
+// carga e o próprio Salvar, e some em silêncio para quem não tem ai:admin (403), sem afetar o resto da aba. A chave vai para
+// uma setting criptografada no banco (igual Clicksign); o adapter real lê essa chave (settingsBackedAdapter.js no backend).
+function AiIntegracaoCard() {
+  const [provider, setProvider] = useState("ai-sandbox");
+  const [originalProvider, setOriginalProvider] = useState("ai-sandbox");
+  const [keys, setKeys] = useState({ anthropic: "", openai: "" });
+  const [configured, setConfigured] = useState({ anthropic: false, openai: false });
+  const [editing, setEditing] = useState({ anthropic: false, openai: false });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [forbidden, setForbidden] = useState(false);
+  const formRef = useRef({ provider: null, original: null });
+
+  const aiQuery = useAsyncState(async () => {
+    const [ia, ai] = await Promise.all([listSettings("ia."), listSettings("ai.")]);
+    return settingsByKey(ia, ai);
+  }, { key: "configuracoes:integracoes:ia", isEmpty: () => false });
+
+  useEffect(() => {
+    const byKey = aiQuery.data;
+    if (!byKey) return;
+    const loaded = byKey[IA_DEFAULT_PROVIDER_KEY] || "ai-sandbox";
+    setConfigured({
+      anthropic: Boolean(byKey[AI_KEY_BY_PROVIDER.anthropic]),
+      openai: Boolean(byKey[AI_KEY_BY_PROVIDER.openai]),
+    });
+    // Dado fresco não sobrescreve o que o usuário já começou a mexer.
+    if (!canResetForm(formRef.current.provider, formRef.current.original)) return;
+    setProvider(loaded);
+    setOriginalProvider(loaded);
+  }, [aiQuery.data]);
+
+  formRef.current = { provider, original: originalProvider };
+
+  if (forbidden || aiQuery.status === "PERMISSION_DENIED") return null;
+
+  function startEdit(which) {
+    setEditing((prev) => ({ ...prev, [which]: true }));
+    setKeys((prev) => ({ ...prev, [which]: "" }));
+  }
+  function cancelEdit(which) {
+    setEditing((prev) => ({ ...prev, [which]: false }));
+    setKeys((prev) => ({ ...prev, [which]: "" }));
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      if (provider !== originalProvider) await updateSetting(IA_DEFAULT_PROVIDER_KEY, provider);
+      for (const which of ["anthropic", "openai"]) {
+        if (keys[which] !== "") await updateSetting(AI_KEY_BY_PROVIDER[which], keys[which]);
+      }
+      setConfigured((prev) => ({
+        anthropic: prev.anthropic || keys.anthropic !== "",
+        openai: prev.openai || keys.openai !== "",
+      }));
+      setOriginalProvider(provider);
+      setKeys({ anthropic: "", openai: "" });
+      setEditing({ anthropic: false, openai: false });
+      setSuccess("Configurações de IA salvas.");
+    } catch (err) {
+      if (err?.status === 403) setForbidden(true);
+      else setError(err?.message || "Não foi possível salvar as configurações de IA.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const isAnthropic = provider === "anthropic";
+  const isOpenai = provider === "openai";
+
+  return (
+    <Card
+      title="Integrações · Inteligência artificial"
+      subtitle="Provedor de modelo usado pela NAY. O provedor de testes (Sandbox) responde sem rede e sem custo; o Claude (Anthropic) e o OpenAI só respondem de verdade com a chave de API cadastrada aqui."
+      actions={
+        <Button onClick={handleSave} loading={saving} disabled={aiQuery.status !== "CONTENT"}>
+          Salvar
+        </Button>
+      }
+    >
+      <AsyncState result={aiQuery} loadingLabel="Carregando configurações de IA...">
+        <div className={styles.formGrid}>
+          {error || success ? (
+            <div className="formGridFull">
+              {error ? <Alert tone="danger" title="Erro">{error}</Alert> : null}
+              {success ? <Alert tone="success">{success}</Alert> : null}
+            </div>
+          ) : null}
+
+          <div className={styles.brandCard} style={brandCardStyle(ANTHROPIC_BRAND_COLOR)}>
+            <div className={styles.brandCardHeader}>
+              <span className={styles.brandCardLogo}>
+                <AnthropicLogo size={40} />
+              </span>
+              <span className={styles.brandCardMeta}>
+                <span className={styles.brandCardCategory}>Integrações · Inteligência artificial</span>
+                <span className={styles.brandCardName}>Modelos de IA da NAY</span>
+              </span>
+            </div>
+
+            <FormField className="formGridFull" label="Provedor de modelo padrão" htmlFor="integracoes-ia-provider">
+              <Select
+                id="integracoes-ia-provider"
+                value={provider}
+                onChange={(e) => setProvider(e.target.value)}
+              >
+                <option value="ai-sandbox">Sandbox (sem rede e sem custo)</option>
+                <option value="anthropic">Anthropic (Claude)</option>
+                <option value="openai">OpenAI</option>
+              </Select>
+            </FormField>
+
+            {isAnthropic ? (
+              <SecretField
+                id="integracoes-ia-anthropic-key"
+                label="Chave de API da Anthropic (Claude)"
+                configured={configured.anthropic}
+                editing={editing.anthropic}
+                value={keys.anthropic}
+                onChange={(v) => setKeys((prev) => ({ ...prev, anthropic: v }))}
+                onStartEdit={() => startEdit("anthropic")}
+                onCancelEdit={() => cancelEdit("anthropic")}
+                placeholder="Chave de API emitida no console da Anthropic (sk-ant-...)"
+              />
+            ) : null}
+
+            {isOpenai ? (
+              <SecretField
+                id="integracoes-ia-openai-key"
+                label="Chave de API da OpenAI"
+                configured={configured.openai}
+                editing={editing.openai}
+                value={keys.openai}
+                onChange={(v) => setKeys((prev) => ({ ...prev, openai: v }))}
+                onStartEdit={() => startEdit("openai")}
+                onCancelEdit={() => cancelEdit("openai")}
+                placeholder="Chave de API emitida no painel da OpenAI (sk-...)"
+              />
+            ) : null}
+
+            <div className="formGridFull">
+              <Alert tone="info" title="Como a chave é guardada e quando o modelo responde">
+                A chave fica criptografada no banco (mesmo esquema da Clicksign), nunca aparece em texto claro. Cadastrar a
+                chave torna o provedor disponível, mas o modelo real só é acionado quando a NAY está autorizada para a empresa:
+                em laboratório, com a empresa marcada como laboratório; em produção, com o portão de liberação completo (aba IA
+                NAY). O uso do Claude/OpenAI tem custo do próprio provedor, por fora do plano do NayaraOne.
+              </Alert>
+            </div>
           </div>
         </div>
       </AsyncState>
