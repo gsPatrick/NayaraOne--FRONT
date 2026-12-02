@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import BrandMark from "@/components/atoms/BrandMark/BrandMark";
+import { getCurrentUser } from "@/lib/auth/session";
 import GateStep from "./GateStep";
 import LoginStep from "./LoginStep";
 import ClientStep from "./ClientStep";
@@ -59,7 +60,10 @@ export default function AuthFlow() {
   // Saída do login: painéis saem, a logo aparece, depois vai ao painel.
   const handleAuthenticated = (returnTo) => {
     setLeaving(true);
-    window.setTimeout(() => router.push(returnTo || "/painel"), 1750);
+    // Primeiro acesso (conta criada por um admin, senha ainda não definida): o login devolve
+    // user.onboardingPending=true. Nesse caso vai ao onboarding, não ao painel/returnTo.
+    const destino = getCurrentUser()?.onboardingPending ? "/onboarding" : returnTo || "/painel";
+    window.setTimeout(() => router.push(destino), 1750);
   };
 
   const copy = VISUAL_COPY[step];
@@ -98,9 +102,19 @@ export default function AuthFlow() {
           {step === "gate" && (
             <GateStep headingRef={headingRef} onStaff={() => setStep("login")} onClient={() => setStep("client")} />
           )}
-          {step === "login" && <LoginStep headingRef={headingRef} onBack={() => setStep("gate")} onAuthenticated={handleAuthenticated} />}
-          {step === "client" && <ClientStep headingRef={headingRef} onBack={() => setStep("gate")} />}
+          {step === "login" && <LoginStep headingRef={headingRef} onAuthenticated={handleAuthenticated} />}
+          {step === "client" && <ClientStep headingRef={headingRef} />}
         </div>
+
+        {/* Voltar ancorado no canto inferior esquerdo do painel (fora do form, que fica centralizado) */}
+        {(step === "login" || step === "client") && !leaving ? (
+          <button type="button" className={styles.back} onClick={() => setStep("gate")}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M19 12H5M11 18l-6-6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Voltar
+          </button>
+        ) : null}
       </main>
 
       {/* Revelação da marca: aparece no centro quando os painéis saem (login) ou na intro (pós-logout) */}

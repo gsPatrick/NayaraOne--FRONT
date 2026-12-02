@@ -5,20 +5,10 @@ import Link from "next/link";
 import Button from "./ui/Button";
 import FormField from "./ui/FormField";
 import { loginRequest } from "@/lib/api/auth";
-import { saveSession } from "@/lib/auth/session";
+import { saveSession, applyUserTheme } from "@/lib/auth/session";
 import { readLoginParams, SESSION_EXPIRED_TEXT } from "@/lib/auth/returnTo";
 import styles from "./AuthFlow.module.css";
 
-function BackButton({ onClick }) {
-  return (
-    <button type="button" className={styles.back} onClick={onClick}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M19 12H5M11 18l-6-6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      Voltar
-    </button>
-  );
-}
 
 function EyeIcon({ open }) {
   return (
@@ -31,7 +21,7 @@ function EyeIcon({ open }) {
 }
 
 // Login (50/50): e-mail + senha na nossa API.
-export default function LoginStep({ headingRef, onBack, onAuthenticated }) {
+export default function LoginStep({ headingRef, onAuthenticated }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -48,6 +38,7 @@ export default function LoginStep({ headingRef, onBack, onAuthenticated }) {
     try {
       const data = await loginRequest(email, password);
       saveSession(data);
+      applyUserTheme(data.user); // aplica o tema salvo no servidor (segue o usuário entre dispositivos)
       onAuthenticated?.(params.returnTo); // AuthFlow toca a saída (painéis + logo) e redireciona
     } catch (err) {
       setError(err?.message || "Não foi possível entrar. Tente novamente.");
@@ -57,8 +48,6 @@ export default function LoginStep({ headingRef, onBack, onAuthenticated }) {
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
-      <BackButton onClick={onBack} />
-
       <header className={styles.head}>
         <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
           Acesse sua conta

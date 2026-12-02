@@ -595,6 +595,15 @@
 .note_red { --note-bg: #fbe7e4; --note-border: #f0c3bc; --note-accent: #c0392b; --note-chip: rgba(192, 57, 43, 0.14); }
 .note_violet { --note-bg: #efe9f8; --note-border: #d4c6ed; --note-accent: #6d4aa8; --note-chip: rgba(109, 74, 168, 0.14); }
 
+/* Tema escuro: os cards da NAY ficam em tons ESCUROS (os pastéis claros sumiam com o texto branco) */
+:global([data-theme="escuro"]) .note_gold   { --note-bg: #2a2414; --note-border: rgba(228, 182, 63, 0.26); --note-accent: #e4b63f; --note-chip: rgba(228, 182, 63, 0.2); }
+:global([data-theme="escuro"]) .note_blue   { --note-bg: #152231; --note-border: rgba(127, 178, 230, 0.26); --note-accent: #7fb2e6; --note-chip: rgba(127, 178, 230, 0.2); }
+:global([data-theme="escuro"]) .note_green  { --note-bg: #15241c; --note-border: rgba(95, 199, 149, 0.26); --note-accent: #5fc795; --note-chip: rgba(95, 199, 149, 0.2); }
+:global([data-theme="escuro"]) .note_amber  { --note-bg: #2a2411; --note-border: rgba(227, 178, 78, 0.26); --note-accent: #e3b24e; --note-chip: rgba(227, 178, 78, 0.2); }
+:global([data-theme="escuro"]) .note_red    { --note-bg: #2c1a17; --note-border: rgba(236, 139, 128, 0.26); --note-accent: #ec8b80; --note-chip: rgba(236, 139, 128, 0.2); }
+:global([data-theme="escuro"]) .note_violet { --note-bg: #221a30; --note-border: rgba(187, 160, 228, 0.26); --note-accent: #bba0e4; --note-chip: rgba(187, 160, 228, 0.2); }
+:global([data-theme="escuro"]) .noteMetric  { background: rgba(255, 255, 255, 0.08); }
+
 /* ---------------------------------------------------------------------------
    ABAS.
    --------------------------------------------------------------------------- */

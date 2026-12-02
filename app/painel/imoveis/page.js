@@ -16,6 +16,7 @@ import { AVAILABILITY_STATUS_LABELS } from "@/lib/mock/properties";
 import { listPropertiesPage } from "@/lib/api/properties";
 import { listCondominiums } from "@/lib/api/condominios";
 import { useAsyncState } from "@/lib/asyncState/useAsyncState";
+import { UI_STATE } from "@/lib/asyncState/states";
 import styles from "./page.module.css";
 
 
@@ -122,16 +123,19 @@ export default function ImoveisPage() {
         ))}
       </AsyncState>
 
-      <div className={styles.paginationRow}>
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onChange={setPage}
-          pageSize={pageSize}
-          pageSizeOptions={[5, 10, 15, 20, 25]}
-          onPageSizeChange={setPageSize}
-        />
-      </div>
+      {/* Só mostra a paginação quando há conteúdo — some durante loading, lista vazia, erro e sem acesso. */}
+      {propertiesQuery.status === UI_STATE.CONTENT && pageItems.length > 0 && (
+        <div className={styles.paginationRow}>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onChange={setPage}
+            pageSize={pageSize}
+            pageSizeOptions={[5, 10, 15, 20, 25]}
+            onPageSizeChange={setPageSize}
+          />
+        </div>
+      )}
 
       <FabLink href="/painel/imoveis/novo" label="Novo imóvel" />
     </AppShell>

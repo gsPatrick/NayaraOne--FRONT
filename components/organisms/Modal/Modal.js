@@ -20,8 +20,15 @@ export default function Modal({ open, onClose, title, children, footer, size = "
 
   useEffect(() => {
     if (!open || !ref.current) return undefined;
+    // Trava o scroll do fundo enquanto o diálogo está aberto (o conteúdo rola dentro do próprio modal).
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     // M9-D851: Tab fica preso no diálogo, Esc fecha e o foco volta ao botão que abriu (lib/a11y/modalFocus.js).
-    return activateModalFocus({ container: ref.current, onClose: () => onCloseRef.current?.() });
+    const releaseFocus = activateModalFocus({ container: ref.current, onClose: () => onCloseRef.current?.() });
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      releaseFocus?.();
+    };
   }, [open]);
 
   if (!open) return null;

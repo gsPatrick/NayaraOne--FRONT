@@ -34,6 +34,11 @@ export default function AuthGuard({ children }) {
       router.replace("/entrar");
       return;
     }
+    // Primeiro acesso ainda pendente: não pode ficar no painel — vai concluir o onboarding.
+    if (session.user?.onboardingPending) {
+      router.replace("/onboarding");
+      return;
+    }
     if (isMfaSetupRequired() && pathname !== MFA_SETUP_PATH) {
       router.replace(MFA_SETUP_PATH);
       return;

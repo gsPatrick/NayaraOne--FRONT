@@ -9,7 +9,7 @@ import FormField from "@/components/molecules/FormField/FormField";
 import AuthTransition from "@/components/organisms/AuthTransition/AuthTransition";
 import Alert from "@/components/molecules/Alert/Alert";
 import { loginRequest } from "@/lib/api/auth";
-import { saveSession } from "@/lib/auth/session";
+import { saveSession, applyUserTheme } from "@/lib/auth/session";
 import { readLoginParams, SESSION_EXPIRED_TEXT } from "@/lib/auth/returnTo";
 import styles from "./LoginForm.module.css";
 
@@ -46,6 +46,7 @@ export default function LoginForm() {
     try {
       const data = await loginRequest(email, password);
       saveSession(data);
+      applyUserTheme(data.user); // aplica o tema salvo no servidor
       setStage("entering");
       window.setTimeout(() => router.push(params.returnTo || "/painel"), 1500);
     } catch (err) {

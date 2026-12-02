@@ -186,6 +186,43 @@
   --color-sidebar-scrollbar-hover: rgba(255, 255, 255, 0.32);
 }
 
+/* ── Tema ESCURO (grafite) — canvas e cards escuros, dourado como destaque.
+   Aplicado via [data-theme="escuro"] no <html>. A tela de login é imune (usa tokens
+   próprios --surface-* do Florin), então continua clara. ── */
+:root[data-theme="escuro"] {
+  --color-canvas:         #16171a;
+  --color-canvas-raised:  #202228;
+  --color-canvas-sunken:  #121316;
+  --color-ink:            #f3f3f2;
+  --color-ink-soft:       rgba(243, 243, 242, 0.74);
+  --color-ink-muted:      rgba(243, 243, 242, 0.52);
+  --color-border:         rgba(255, 255, 255, 0.12);
+  --color-border-strong:  rgba(255, 255, 255, 0.22);
+  --color-control-border: rgba(255, 255, 255, 0.16);
+  --color-brand-soft:     rgba(190, 145, 48, 0.18);
+
+  /* CTA dourado (o preto do Onyx sumiria no escuro) */
+  --color-cta-primary:        var(--color-brand);
+  --color-cta-primary-hover:  var(--color-brand-hover);
+  --color-cta-primary-active: var(--color-brand-active);
+  --color-cta-primary-ink:        #17130f;
+  --color-cta-primary-ink-active: #17130f;
+
+  /* sidebar grafite */
+  --color-sidebar-bg:              #0f1012;
+  --color-sidebar-border:          rgba(255, 255, 255, 0.08);
+  --color-sidebar-ink:             #fdfcfa;
+  --color-sidebar-ink-soft:        rgba(253, 252, 250, 0.72);
+  --color-sidebar-ink-muted:       rgba(253, 252, 250, 0.48);
+  --color-sidebar-item-hover:      rgba(255, 255, 255, 0.06);
+  --color-sidebar-item-active-bg:  var(--color-brand);
+  --color-sidebar-item-active-ink: #17130f;
+  --color-sidebar-badge-bg:        rgba(255, 255, 255, 0.08);
+  --color-sidebar-label-admin:     #d9b65f;
+  --color-sidebar-scrollbar:       rgba(255, 255, 255, 0.18);
+  --color-sidebar-scrollbar-hover: rgba(255, 255, 255, 0.32);
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;

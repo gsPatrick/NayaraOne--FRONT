@@ -6,16 +6,15 @@
   margin-bottom: var(--space-5);
 }
 
-.toolbar > :first-child { flex: 1 1 240px; min-width: 200px; }
+.toolbar > :first-child { flex: 2 1 220px; min-width: 200px; max-width: 360px; }
 
-.filter { width: 180px; }
+/* Filtros crescem e dividem a linha: quebram em pares/trios em vez de um full-width embaixo do outro. */
+.filter { flex: 1 1 160px; min-width: 150px; }
 
-.createBtn { margin-left: auto; }
+.createBtn { margin-left: auto; flex: 0 0 auto; }
 
 @media (max-width: 640px) {
-  .toolbar { flex-direction: column; align-items: stretch; }
-  .toolbar > :first-child { flex: none; width: 100%; min-width: 0; max-width: none; }
-  .filter { width: 100%; }
+  .toolbar > :first-child { flex-basis: 100%; max-width: none; }
   .createBtn { display: none; }
 }
 

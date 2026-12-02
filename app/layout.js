@@ -21,7 +21,11 @@ const THEME_INIT_SCRIPT = `
 (function () {
   try {
     var stored = window.localStorage.getItem('nayara-one:theme');
-    if (stored !== 'default') {
+    if (stored === 'default') {
+      // visual dourado clássico: sem data-theme
+    } else if (stored === 'escuro') {
+      document.documentElement.setAttribute('data-theme', 'escuro');
+    } else {
       document.documentElement.setAttribute('data-theme', 'onyx');
     }
   } catch (e) {}

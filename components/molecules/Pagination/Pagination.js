@@ -1,31 +1,15 @@
 import Icon from "@/components/atoms/Icon/Icon";
 import styles from "./Pagination.module.css";
 
+// Paginação em blocos de 10: mostra 1–10, e ao avançar pra página 11 passa a mostrar 11–20, e assim por diante.
 function buildPageWindow(page, totalPages) {
-  const delta = 1;
-  const range = [];
-  const withDots = [];
-  let last;
-
-  for (let i = 1; i <= totalPages; i++) {
-    if (i === 1 || i === totalPages || (i >= page - delta && i <= page + delta)) {
-      range.push(i);
-    }
-  }
-
-  for (const i of range) {
-    if (last !== undefined) {
-      if (i - last === 2) {
-        withDots.push(last + 1);
-      } else if (i - last > 2) {
-        withDots.push("...");
-      }
-    }
-    withDots.push(i);
-    last = i;
-  }
-
-  return withDots;
+  const blockSize = 10;
+  const block = Math.floor((Math.max(1, page) - 1) / blockSize);
+  const start = block * blockSize + 1;
+  const end = Math.min(start + blockSize - 1, totalPages);
+  const pages = [];
+  for (let i = start; i <= end; i++) pages.push(i);
+  return pages;
 }
 
 export default function Pagination({

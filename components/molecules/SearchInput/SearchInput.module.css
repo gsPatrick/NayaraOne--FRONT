@@ -26,3 +26,7 @@
   width: 100%;
   font-size: var(--text-body-sm);
 }
+
+/* O anel de foco fica no wrapper (.wrap:focus-within). Suprime o outline próprio do input
+   (fallback global input:focus-visible) que criava um segundo retângulo interno. */
+.input:focus-visible { outline: none; }

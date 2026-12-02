@@ -19,16 +19,14 @@
 }
 
 .triggerLabel { white-space: nowrap; }
-/* Painel abre pra cima — chevron aponta pra cima (indicando a direção) quando fechado, e
-   desfaz a rotação (aponta pra baixo) quando aberto. */
-.chevron { color: var(--color-ink-muted); transition: transform var(--duration-base) var(--ease-out-expo); transform: rotate(180deg); }
-.chevronOpen { transform: rotate(0deg); }
+/* Painel abre pra baixo — chevron aponta pra baixo quando fechado e gira pra cima quando aberto. */
+.chevron { color: var(--color-ink-muted); transition: transform var(--duration-base) var(--ease-out-expo); }
+.chevronOpen { transform: rotate(180deg); }
 
-/* Abre pra cima ("drop-up") — o trigger fica no fim da página/seção, então um dropdown pra
-   baixo (padrão) sairia da viewport. */
+/* Abre pra baixo ("drop-down") — padrão, logo abaixo do trigger. */
 .panel {
   position: absolute;
-  bottom: calc(100% + 8px);
+  top: calc(100% + 8px);
   left: 0;
   min-width: 240px;
   background: var(--color-canvas-raised);
