@@ -177,7 +177,7 @@
   <p class="muted">DAST em LAB (#8) <b>executado em 02/12/2026</b> (nuclei v3.11.1, 2791 templates, 0 achado) — <code>Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md</code>. O <b>pentest independente externo</b> (#9) segue pendente — é terceiro e condição de GO.</p>
 </div>
 
-<h2 id="backup">4. Backup / restore drill (gate #12 — OK drill · PITR #13 OK drill)</h2>
+<h2 id="backup">4. Backup / restore drill (gate #12 — OK drill · PITR #13 OK · ligado em prod)</h2>
 <div class="card">
   <p>"Backup sem restore testado não conta." A esteira jurídica roda um drill completo com os <b>scripts reais</b>
   do projeto (<code>backupDatabase.js</code>, <code>restoreDatabase.js</code>, <code>backupStorage.js</code>) em
@@ -189,7 +189,8 @@
     <li>Exportação de dossiê de <b>outro tenant</b> é recusada pela API (403) sem deixar rastro.</li>
   </ul>
   <p><b>PITR drill real (gate #13) — executado 02/12:</b> a partir de um base backup físico + WAL arquivado, restauramos o banco a um instante exato <b>anterior</b> a um erro humano simulado. Resultado: recuperação parou no alvo (antes da transação do erro), trouxe de volta os 50 lançamentos bons e descartou os 9.999 lixo + o delete acidental. Evidência: <code>Marco10/evidencias/pitr/RELATORIO_PITR_DRILL_2026-12-02.md</code>.</p>
-  <p class="muted">Capacidade de restore e de PITR comprovadas. Falta, em produção, <b>ligar o WAL archiving no easypanel</b> (volume + restart) e gerar o <code>restore_report</code> assinado lá — runbook em <code>Marco10/evidencias/pitr/RUNBOOK_PITR_PROD_EASYPANEL.md</code>. <i>(infra/easypanel)</i></p>
+  <p><b>WAL archiving LIGADO em produção (02/12):</b> o Postgres gerenciado do easypanel não expõe UI de volumes, então o WAL passou a ser arquivado numa subpasta do próprio volume de dados persistente (<code>/var/lib/postgresql/data/wal_archive</code>) via <code>archive_mode=on</code> + <code>archive_command</code>, aplicados por <code>ALTER SYSTEM</code> e ativados com um restart (downtime ~30–40s). Validado no banco real: <code>pg_switch_wal()</code> + <code>pg_stat_archiver</code> com <code>archived_count=5 / failed_count=0</code>, e <b>base backup inicial</b> tirado (<code>base.tar.gz</code> 48,6 MB + <code>backup_manifest</code>). Evidência: <code>Marco10/evidencias/pitr/HABILITACAO_PITR_PROD_2026-12-02.md</code>.</p>
+  <p class="muted">Endurecimento seguinte (não bloqueia a capacidade): cópia <b>off-site/escrow cifrado</b> do base backup + WAL (hoje no mesmo volume) e rotina de <b>retenção/pruning</b>. A cópia direta para fora exigiria abrir replicação externa no <code>pg_hba.conf</code> — não feito, para não enfraquecer um controle de segurança. <i>(infra)</i></p>
 </div>
 
 <h2 id="matriz">5. Matriz dos 28 gates GO/NO-GO</h2>
@@ -222,7 +223,7 @@
   (tolerância-zero, inclui fiança e IPTU), DAST em LAB, canary, PITR drill real, observabilidade, DR, chaos e pacote de
   evidências fechados. O que falta é só handoff de <b>assinatura</b>, <b>infra (easypanel)</b> ou <b>tempo</b>:</p>
   <ul>
-    <li><b>PITR em produção</b> (gates #11/#13): o <b>PITR drill real já passou</b> (restaurou ao instante alvo, descartou o erro — <code>Marco10/evidencias/pitr/RELATORIO_PITR_DRILL_2026-12-02.md</code>). Falta <b>ligar o WAL archiving no easypanel</b> (criar volume + restart) e o base backup cifrado off-site — passo a passo em <code>Marco10/evidencias/pitr/RUNBOOK_PITR_PROD_EASYPANEL.md</code>. <i>(infra/easypanel — Patrick)</i></li>
+    <li><b>PITR em produção</b> (gates #11/#13): <b>ligado e validado em prod 02/12</b> — <code>archive_mode=on</code>, WAL arquivando (<code>archived_count=5/failed=0</code>) e base backup inicial tirado (<code>Marco10/evidencias/pitr/HABILITACAO_PITR_PROD_2026-12-02.md</code>). Resta só o <b>endurecimento</b>: cópia off-site/escrow cifrado + retenção/pruning. <i>(infra — Patrick)</i></li>
     <li><b>Soak 8–24h sustentado</b> (gate #6): a carga já passou em LAB (765k linhas, p95 211/169/7ms &lt; meta 300ms); falta só a duração. <i>(tempo)</i></li>
     <li><b>UAT assinado</b> pelos usuários-chave da cliente (gate #21) — pacote pronto em <code>Marco10/uat/PACOTE_UAT_MARCO10.pdf</code>. <i>(cliente)</i></li>
     <li><b>Sign-off humano</b>: DoD por módulo (gate #20) e DoD Global + rollback/hypercare (gate #28) — artefatos prontos (<code>DOD_POR_MODULO.md</code>, <code>DOD_GLOBAL_ROLLBACK_HYPERCARE.md</code>), falta a assinatura. <i>(Patrick + verificador)</i></li>
@@ -285,9 +286,9 @@
     {"id":8,"nome":"DAST em LAB","status":"OK","evidencia":"nuclei v3.11.1, 2791 templates, ~4940 req, 0 achado contra API :4001 LAB (02/12); Marco10/evidencias/dast/RELATORIO_DAST_LAB_2026-12-02.md"},
     {"id":9,"nome":"Pentest independente","status":"Handoff","evidencia":"terceiro externo; HIGH/CRITICAL aberto = NO-GO"},
     {"id":10,"nome":"Seguranca de IA","status":"OK-parcial","evidencia":"35 controles C01-C35 (prompt injection/tool abuse/RAG isolation/mass export) + suite adv01-15 codificada; release-gate exige GOLDEN+ADVERSARIAL PASSED; Marco10/evidencias/seguranca/RELATORIO_SEGURANCA_IA.md. Falta RE-EXECUCAO verde contra o RC no harness CI isolado (handoff LAB): EXECUCAO_ADVERSARIAL_IA_2026-12-02.txt"},
-    {"id":11,"nome":"Backup (PITR/retention/escrow/cifrado)","status":"Handoff","evidencia":"restore drill 141/141 + PITR drill real 02/12 (capacidade provada); falta ligar WAL archiving + base backup cifrado off-site em prod (easypanel): Marco10/evidencias/pitr/RUNBOOK_PITR_PROD_EASYPANEL.md"},
+    {"id":11,"nome":"Backup (PITR/retention/escrow/cifrado)","status":"OK-parcial","evidencia":"restore drill 141/141 + PITR drill real 02/12; WAL archiving LIGADO e validado em PROD 02/12 (archive_mode=on, archived_count=5/failed=0) + base backup inicial no volume persistente (base.tar.gz 48,6MB + manifest): Marco10/evidencias/pitr/HABILITACAO_PITR_PROD_2026-12-02.md. Falta endurecimento: off-site/escrow cifrado + retencao/pruning"},
     {"id":12,"nome":"Restore testado / restore_report","status":"OK","evidencia":"drill juridico 141/141 + finance 219/219 (deteccao de adulteracao provada); repetir em prod"},
-    {"id":13,"nome":"PITR drill (RPO/RTO)","status":"OK","evidencia":"PITR drill real ponta a ponta 02/12 — restaurou ao instante alvo, 50 lancamentos bons recuperados, 9999 lixo + delete acidental descartados; Marco10/evidencias/pitr/RELATORIO_PITR_DRILL_2026-12-02.md. Ligar em prod = infra easypanel (volume WAL + restart): RUNBOOK_PITR_PROD_EASYPANEL.md"},
+    {"id":13,"nome":"PITR drill (RPO/RTO)","status":"OK","evidencia":"PITR drill real ponta a ponta 02/12 — restaurou ao instante alvo, 50 lancamentos bons recuperados, 9999 lixo + delete acidental descartados; Marco10/evidencias/pitr/RELATORIO_PITR_DRILL_2026-12-02.md. LIGADO EM PROD 02/12: archive_mode=on + WAL arquivando (archived_count=5/failed=0) + base backup inicial; Marco10/evidencias/pitr/HABILITACAO_PITR_PROD_2026-12-02.md"},
     {"id":14,"nome":"RPO/RTO por TIER","status":"Handoff","evidencia":"congelar apos POC de infra/custo"},
     {"id":15,"nome":"Disaster Recovery por cenario","status":"OK","evidencia":"runbooks por cenario completos 7/7 (perda total, corrupcao/erro humano, queda app, perda WAL, credencial comprometida, falha de host, kill switch) amarrados a RPO/RTO por TIER e ao PLANO_IR; Marco10/evidencias/dr/RUNBOOKS_DR_POR_CENARIO.md"},
     {"id":16,"nome":"Chaos / failure drills","status":"OK","evidencia":"programa unico consolidando failure drills reais (concorrencia/FOR UPDATE, idempotencia, queda de worker/clamd/outbox, timeout/retry/circuit-breaker, RLS sob carga 765k, all-or-nothing) todos com teste passando citado; Marco10/evidencias/chaos/PROGRAMA_CHAOS_FAILURE_DRILLS.md. Soak 8-24h e exclusivamente tempo (gate #6)"},
@@ -304,7 +305,7 @@
     {"id":27,"nome":"Evidencias de homologacao","status":"OK","evidencia":"pacote consolidado alinhado a gates.json (02/12): 27/28 gates com caminho de artefato real anexado; unica lacuna e #9 (pentest externo de terceiro, inexistente); Marco10/evidencias/PACOTE_EVIDENCIAS_MARCO10.md"},
     {"id":28,"nome":"DoD Global + rollback/hypercare","status":"Handoff","evidencia":"artefato tecnico pronto: Marco10/go-no-go/DOD_GLOBAL_ROLLBACK_HYPERCARE.md (DoD global + plano de rollback app/dados + hypercare 2 semanas); falta sign-off humano"}
   ],
-  "handoff":["PITR em prod: WAL archiving no easypanel + base backup off-site (Patrick/infra) — drill ja provado","soak 8-24h sustentado (tempo)","UAT assinado (cliente)","sign-off DoD por modulo + DoD global (Patrick/verificador)","pentest externo dispensado pela cliente (#9)","congelar RPO/RTO apos POC infra (#14)","reexecutar suite adversarial de IA no CI isolado (#10)","CI/CD final estender etapas (#24)","decisao sobre 11368 estornos em quarentena (cliente)"]
+  "handoff":["PITR em prod LIGADO 02/12 (archive_mode=on + base backup); resta endurecimento off-site/escrow cifrado + retencao (infra)","soak 8-24h sustentado (tempo)","UAT assinado (cliente)","sign-off DoD por modulo + DoD global (Patrick/verificador)","pentest externo dispensado pela cliente (#9)","congelar RPO/RTO apos POC infra (#14)","reexecutar suite adversarial de IA no CI isolado (#10)","CI/CD final estender etapas (#24)","decisao sobre 11368 estornos em quarentena (cliente)"]
 }
 </script>
 
