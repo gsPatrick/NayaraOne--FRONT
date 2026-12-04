@@ -6,9 +6,9 @@ name: CI Front
 # NayaraOne--API/docs/runbooks/CI_CD.md.
 on:
   push:
-    branches: [main, marco-6-e-7-homologado-nayara]
+    branches: [main, marco-6-e-7-homologado-nayara, marco-10]
   pull_request:
-    branches: [main, marco-6-e-7-homologado-nayara]
+    branches: [main, marco-6-e-7-homologado-nayara, marco-10]
   # Disparo manual: reexecuta lint e build sem deploy; deploy de produção só se marcado.
   workflow_dispatch:
     inputs:
@@ -43,7 +43,7 @@ jobs:
 
   deploy-lab:
     needs: lint-build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/marco-6-e-7-homologado-nayara'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/marco-6-e-7-homologado-nayara' || github.ref == 'refs/heads/marco-10')
     runs-on: ubuntu-latest
     environment: lab
     steps:
